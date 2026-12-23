@@ -1,0 +1,30 @@
+import { ErrorBoundary, init, setUser } from "@tracova/react";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { totalOf } from "./cart";
+
+init({ dsn: import.meta.env.VITE_TRACOVA_DSN, release: import.meta.env.VITE_RELEASE, environment: "development", debug: true });
+setUser({ id: "user-42" });
+
+function Cart() {
+  return <p>Total: {totalOf(undefined)}</p>;
+}
+
+function App() {
+  const [open, setOpen] = useState(false);
+  return (
+    <main>
+      <h1>Tracova React example</h1>
+      <button id="render" onClick={() => setOpen(true)}>Fail while rendering</button>
+      <button id="handler" onClick={() => { throw new Error("failed in a click handler"); }}>Fail in a handler</button>
+      <button id="promise" onClick={() => void fetch("/missing.json").then(() => Promise.reject(new Error("failed in a promise")))}>Fail in a promise</button>
+      <ErrorBoundary fallback={({ eventId, reset }) => <p>Sorry. Reference: {eventId} <button onClick={reset}>Try again</button></p>}>
+        {open && <Cart />}
+      </ErrorBoundary>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
+// For automated checks: ?click=render,handler,promise
+new URLSearchParams(location.search).get("click")?.split(",").forEach((id, i) => setTimeout(() => document.getElementById(id)?.click(), 300 * (i + 1)));

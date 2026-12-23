@@ -1,0 +1,102 @@
+export type Level = "fatal" | "error" | "warning" | "info" | "debug";
+
+export type Data = Record<string, unknown>;
+
+export interface User {
+  id?: string;
+  email?: string;
+  username?: string;
+  [key: string]: unknown;
+}
+
+export interface Breadcrumb {
+  timestamp?: string;
+  type?: string;
+  category?: string;
+  level?: Level;
+  message?: string;
+  data?: Data;
+}
+
+export interface Frame {
+  filename?: string;
+  function?: string;
+  lineno?: number;
+  colno?: number;
+  in_app: boolean;
+}
+
+export interface Exception {
+  type: string;
+  value: string;
+  mechanism?: { type: string; handled: boolean };
+  /** Oldest call first. */
+  stacktrace?: { frames: Frame[] };
+}
+
+export interface TracovaEvent {
+  event_id: string;
+  timestamp: string;
+  level: Level;
+  platform: string;
+  message?: string;
+  environment?: string;
+  release?: string;
+  dist?: string;
+  transaction?: string;
+  /** The cause first, the thrown error last. */
+  exception?: Exception[];
+  user?: User;
+  tags?: Record<string, string>;
+  contexts?: Record<string, Data>;
+  breadcrumbs?: Breadcrumb[];
+  request?: { url: string; headers?: Record<string, string> };
+  /** Replaces the server's grouping when set. */
+  fingerprint?: string[];
+}
+
+/** What one capture adds to the scope. */
+export interface CaptureContext {
+  level?: Level;
+  tags?: Record<string, string>;
+  contexts?: Record<string, Data>;
+  mechanism?: { type: string; handled: boolean };
+}
+
+export interface Options {
+  /** The project key's address. Without one, nothing is sent. */
+  dsn?: string;
+  /** Default "production". */
+  environment?: string;
+  /** Needed for source maps and release health. */
+  release?: string;
+  /** Build of the release; must equal the one source maps are uploaded with. */
+  dist?: string;
+  /** Share of events to send, 0 to 1. The project's own rate applies after it. */
+  sampleRate?: number;
+  /** Change an event, or return null to drop it. Secrets are filtered after it. */
+  beforeSend?: (event: TracovaEvent) => TracovaEvent | null;
+  /** Extra key fragments whose values are never sent. */
+  scrubKeys?: string[];
+  /** Print the SDK's own problems to the console. */
+  debug?: boolean;
+}
+
+/** Where unsent items wait across restarts (React Native). */
+export interface QueueStore {
+  load(): Promise<string | null>;
+  save(value: string): Promise<void>;
+}
+
+/** What a platform package adds to the core. */
+export interface Platform {
+  sdkName: string;
+  /** Event platform, e.g. "javascript". */
+  platform: string;
+  /** Contexts read when an event is captured. */
+  contexts?: () => Record<string, Data>;
+  /** Fields read when an event is captured. */
+  fields?: () => Partial<TracovaEvent>;
+  frame?: (frame: Frame) => Frame;
+  store?: QueueStore;
+}
