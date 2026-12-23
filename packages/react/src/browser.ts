@@ -1,6 +1,8 @@
+import { pageName } from "./pages";
 import type { Client, Data, TracovaEvent } from "@tracova/core";
 
 type Undo = () => void;
+export type Moved = (from: string, to: string, replaced: boolean) => void;
 
 /** Reports uncaught errors and unhandled promise rejections. */
 export function globalHandlers(client: Client): Undo {
@@ -21,37 +23,45 @@ export function globalHandlers(client: Client): Undo {
   };
 }
 
-/** Adds a breadcrumb when the address changes without a page load. */
-export function navigation(client: Client): Undo {
+/** Calls each when the address changes without a page load. */
+export function navigation(...each: Moved[]): Undo {
   let from = location.href;
-  const changed = () => {
+  const changed = (replaced: boolean) => {
     const to = location.href;
     if (to === from) return;
-    client.addBreadcrumb({ type: "navigation", category: "navigation", data: { from: client.scrub.url(from), to: client.scrub.url(to) } });
+    const before = from;
     from = to;
+    for (const f of each) f(before, to, replaced);
   };
   const undo = (["pushState", "replaceState"] as const).map((name) => {
     const original = history[name];
     const wrapped: typeof original = function (this: History, ...args) {
       original.apply(this, args);
-      changed();
+      changed(name === "replaceState");
     };
     history[name] = wrapped;
     return () => {
       if (history[name] === wrapped) history[name] = original;
     };
   });
-  window.addEventListener("popstate", changed);
+  const onPop = () => changed(false);
+  window.addEventListener("popstate", onPop);
   return () => {
     undo.forEach((u) => u());
-    window.removeEventListener("popstate", changed);
+    window.removeEventListener("popstate", onPop);
   };
 }
+
+export const navigationCrumbs = (client: Client): Moved => (from, to) =>
+  client.addBreadcrumb({ type: "navigation", category: "navigation", data: { from: client.scrub.url(from), to: client.scrub.url(to) } });
 
 /** Counts page visits, and sends what is waiting before the page goes. */
 export function lifecycle(client: Client, sessions: boolean): Undo {
   let session = sessions ? client.startSession() : undefined;
-  const beacon = () => client.transport?.beacon((url, body) => navigator.sendBeacon?.(url, body) ?? false);
+  const beacon = () => {
+    client.drain();
+    client.transport?.beacon((url, body) => navigator.sendBeacon?.(url, body) ?? false);
+  };
   const onHide = () => {
     session?.end();
     beacon();
@@ -82,4 +92,4 @@ export const contexts = (): Record<string, Data> => ({
   device: { screen_width_pixels: screen.width, screen_height_pixels: screen.height },
 });
 
-export const fields = (): Partial<TracovaEvent> => ({ request: { url: location.href }, transaction: location.pathname });
+export const fields = (): Partial<TracovaEvent> => ({ request: { url: location.href }, transaction: pageName() });

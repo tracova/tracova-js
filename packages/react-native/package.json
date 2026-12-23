@@ -1,7 +1,7 @@
 {
   "name": "@tracova/react-native",
   "version": "0.1.0",
-  "description": "Error monitoring and release health for React Native and Expo",
+  "description": "Errors, performance, logs and release health for React Native and Expo",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

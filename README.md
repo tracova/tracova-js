@@ -1,6 +1,6 @@
 # tracova-js
 
-Error monitoring and release health for JavaScript applications, sent to Tracova.
+Errors, performance, logs and release health for JavaScript applications, sent to Tracova.
 
 | Package | For |
 |---|---|
@@ -23,5 +23,7 @@ pnpm build && pnpm --filter example-react build
 tracova sourcemaps upload examples/react/dist --release example@1.0.0   # needs TRACOVA_TOKEN and TRACOVA_DSN
 pnpm --filter example-react preview
 ```
+
+With the example server of [`tracova-go`](https://github.com/tracova/tracova-go) running, "Call the API" gives a trace across both.
 
 The three packages share one version. To release: set it in each `package.json` and in `packages/core/src/client.ts`, then `pnpm -r --filter './packages/*' publish`.

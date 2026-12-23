@@ -1,8 +1,10 @@
 import { Client, getClient, instrument, setClient, type Options as CoreOptions } from "@tracova/core";
-import { contexts, fields, globalHandlers, lifecycle, navigation } from "./browser";
+import { contexts, fields, globalHandlers, lifecycle, navigation, navigationCrumbs } from "./browser";
+import { pages } from "./pages";
 
-export { addBreadcrumb, captureException, captureMessage, flush, setContext, setTag, setUser } from "@tracova/core";
-export type { Breadcrumb, CaptureContext, Level, TracovaEvent, User } from "@tracova/core";
+export { addBreadcrumb, captureException, captureMessage, flush, logger, setContext, setTag, setUser, startSpan } from "@tracova/core";
+export type { Breadcrumb, CaptureContext, Level, Span, SpanOptions, SpanStatus, TracovaEvent, User } from "@tracova/core";
+export { setRoute } from "./pages";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "./boundary";
 
 export interface Options extends CoreOptions {
@@ -23,8 +25,17 @@ export function init(options: Options): void {
     const client = new Client(options, { sdkName: "tracova.javascript.react", platform: "javascript", ...(inBrowser ? { contexts, fields } : {}) });
     setClient(client);
     if (!inBrowser || !client.transport) return;
-    undo = [globalHandlers(client), lifecycle(client, options.sessions !== false)];
-    if (options.breadcrumbs !== false) undo.push(instrument(client), navigation(client));
+    const breadcrumbs = options.breadcrumbs !== false;
+    const tracing = options.tracesSampleRate !== 0;
+    undo = [globalHandlers(client)];
+    const moved = breadcrumbs ? [navigationCrumbs(client)] : [];
+    if (tracing) {
+      const p = pages(client); // before lifecycle: the page's data must be queued when that sends it
+      undo.push(p.undo);
+      moved.push(p.moved);
+    }
+    undo.push(lifecycle(client, options.sessions !== false), navigation(...moved));
+    if (breadcrumbs || tracing) undo.push(instrument(client, { breadcrumbs, tracing }));
   } catch (err) {
     console.error(err);
   }

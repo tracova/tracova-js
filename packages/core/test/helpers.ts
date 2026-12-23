@@ -9,12 +9,13 @@ export interface Item {
 export type Answer = (n: number) => Response | undefined;
 
 /** Replaces fetch by a server that keeps what it accepts. */
-export function fakeServer(answer: Answer = () => undefined) {
+export function fakeServer(answer: Answer = () => undefined, settings: object = {}) {
   const items: Item[] = [];
   const urls: string[] = [];
   let n = 0;
   const fetch = vi.fn(async (url: string, init: { body: string | Blob } = { body: "" }) => {
     urls.push(url);
+    if (url.includes("/config?")) return new Response(JSON.stringify(settings));
     const refused = answer(++n);
     if (refused) return refused;
     const text = typeof init.body === "string" ? init.body : await new Response(init.body.stream().pipeThrough(new DecompressionStream("gzip"))).text();

@@ -70,6 +70,8 @@ export function lifecycle(client: Client, sessions: boolean): Undo {
     if (state === "background") {
       left = Date.now();
       session?.end();
+      client.tracing.active?.finish();
+      client.drain();
     } else if (state === "active") {
       if (left && Date.now() - left > NEW_SESSION_AFTER) session = sessions ? client.startSession() : undefined;
       else if (left) session?.resume();

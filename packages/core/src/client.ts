@@ -1,3 +1,6 @@
+import { LogBuffer } from "./logs";
+import type { Transaction } from "./trace";
+import { Tracing } from "./tracing";
 import { parseDsn } from "./dsn";
 import { uuid } from "./id";
 import { createScrubber, type Scrubber } from "./scrub";
@@ -18,6 +21,8 @@ const BURST_WINDOW = 10_000;
 export class Client {
   readonly scrub: Scrubber;
   readonly transport: Transport | undefined;
+  readonly tracing: Tracing;
+  private readonly logs: LogBuffer;
   private user: User | undefined;
   private tags: Record<string, string> = {};
   private contexts: Record<string, Data> = {};
@@ -28,8 +33,12 @@ export class Client {
 
   constructor(readonly options: Options, private readonly platform: Platform) {
     this.scrub = createScrubber(options.scrubKeys);
-    const rate = options.sampleRate;
-    if (rate !== undefined && !(rate >= 0 && rate <= 1)) throw new Error("tracova: sampleRate must be between 0 and 1");
+    for (const name of ["sampleRate", "tracesSampleRate"] as const) {
+      const rate = options[name];
+      if (rate !== undefined && !(rate >= 0 && rate <= 1)) throw new Error(`tracova: ${name} must be between 0 and 1`);
+    }
+    this.tracing = new Tracing(this, options.tracesSampleRate);
+    this.logs = new LogBuffer(this);
     if (!options.dsn) {
       this.log("no DSN: nothing will be sent");
       return;
@@ -88,7 +97,49 @@ export class Client {
     return this.session;
   }
 
+  /** Sends a line to the log explorer, linked to the open page or screen. */
+  logLine(level: Level, message: string, attributes?: Data): void {
+    if (!this.transport) return;
+    try {
+      this.logs.add(level, message, attributes, this.user?.id);
+    } catch (err) {
+      this.log("log line lost", err);
+    }
+  }
+
+  sendTransaction(tx: Transaction): void {
+    if (!tx.sampled || !this.transport) return;
+    try {
+      const { root, spans, measurements } = tx;
+      const o = this.options;
+      const { contexts, fields, platform } = this.platform;
+      const url = fields?.().request?.url;
+      const payload = JSON.stringify(this.scrub.value({
+        event_id: uuid().replace(/-/g, ""), type: "transaction", platform, transaction: root.name,
+        start_timestamp: root.start / 1000, timestamp: root.end_! / 1000,
+        environment: o.environment ?? "production", release: o.release, dist: o.dist, user: this.user, tags: this.tags,
+        ...(url ? { request: { url: this.scrub.url(url) } } : {}),
+        contexts: { ...contexts?.(), trace: { trace_id: tx.traceId, span_id: root.id, op: root.op, status: root.status, data: root.data } },
+        measurements,
+        spans: spans.map((s) => ({
+          span_id: s.id, parent_span_id: s.parent, op: s.op, description: s.name, status: s.status, data: s.data,
+          start_timestamp: s.start / 1000, timestamp: s.end_! / 1000,
+        })),
+      }));
+      if (payload.length > MAX_EVENT_CHARS) this.transport.discard("too_large", "trace");
+      else this.transport.add("trace", "transaction", payload);
+    } catch (err) {
+      this.log("transaction lost", err);
+    }
+  }
+
+  /** Queues what is still being collected, e.g. before the page goes. */
+  drain(): void {
+    this.logs.send();
+  }
+
   flush(timeout = 2000): Promise<boolean> {
+    this.drain();
     return this.transport ? this.transport.flush(timeout) : Promise.resolve(true);
   }
 
@@ -113,13 +164,14 @@ export class Client {
       const { fields, contexts, platform } = this.platform;
       const o = this.options;
       const base = build();
+      const trace = this.tracing.link();
       let event: TracovaEvent | null = {
         event_id: uuid().replace(/-/g, ""), timestamp: new Date().toISOString(), platform,
         environment: o.environment ?? "production", ...(o.release ? { release: o.release } : {}), ...(o.dist ? { dist: o.dist } : {}),
         ...fields?.(), ...base,
         ...(this.user ? { user: this.user } : {}),
         tags: { ...this.tags, ...context.tags },
-        contexts: { ...contexts?.(), ...this.contexts, ...context.contexts },
+        contexts: { ...contexts?.(), ...(trace ? { trace } : {}), ...this.contexts, ...context.contexts },
         breadcrumbs: this.breadcrumbs.slice(),
       };
       // Before sampling: release health counts every error.
@@ -142,7 +194,7 @@ export class Client {
       let payload = JSON.stringify(this.scrub.event(event));
       if (payload.length > MAX_EVENT_CHARS) {
         this.log("event too large: sent without breadcrumbs and contexts");
-        payload = JSON.stringify(this.scrub.event({ ...event, breadcrumbs: [], contexts: {} }));
+        payload = JSON.stringify(this.scrub.event({ ...event, breadcrumbs: [], contexts: trace ? { trace } : {} }));
       }
       if (payload.length > MAX_EVENT_CHARS) {
         transport.discard("too_large", "error");

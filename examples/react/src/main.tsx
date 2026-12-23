@@ -1,9 +1,12 @@
-import { ErrorBoundary, init, setUser } from "@tracova/react";
+import { ErrorBoundary, init, logger, setUser } from "@tracova/react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { totalOf } from "./cart";
 
-init({ dsn: import.meta.env.VITE_TRACOVA_DSN, release: import.meta.env.VITE_RELEASE, environment: "development", debug: true });
+// Another origin gets the trace header only when it is named here.
+const api = import.meta.env.VITE_API ?? "http://localhost:8099";
+init({ dsn: import.meta.env.VITE_TRACOVA_DSN, release: import.meta.env.VITE_RELEASE, environment: "development", debug: true,
+  tracesSampleRate: 1, service: "example-web", tracePropagationTargets: [api] });
 setUser({ id: "user-42" });
 
 function Cart() {
@@ -18,6 +21,7 @@ function App() {
       <button id="render" onClick={() => setOpen(true)}>Fail while rendering</button>
       <button id="handler" onClick={() => { throw new Error("failed in a click handler"); }}>Fail in a handler</button>
       <button id="promise" onClick={() => void fetch("/missing.json").then(() => Promise.reject(new Error("failed in a promise")))}>Fail in a promise</button>
+      <button id="api" onClick={() => { logger.info("calling the API", { button: "api" }); void fetch(`${api}/ok`); }}>Call the API</button>
       <ErrorBoundary fallback={({ eventId, reset }) => <p>Sorry. Reference: {eventId} <button onClick={reset}>Try again</button></p>}>
         {open && <Cart />}
       </ErrorBoundary>

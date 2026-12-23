@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DSN, fakeServer } from "../../core/test/helpers";
-import { close, flush, init } from "../src";
+import { captureException, close, flush, init, logger, setRoute } from "../src";
 import { listeners } from "./react-native";
 
 const g = globalThis as any;
@@ -78,4 +78,18 @@ it("starts a new session after a long time in the background only", async () => 
   const sids = srv.of("session").map((s) => s.sid);
   expect(new Set(sids).size).toBe(2);
   expect(srv.of("session").map((s) => s.status)).toEqual(["ok", "exited", "exited", "ok"]);
+});
+
+it("times screens, names errors after them, and sends all when the app is left", async () => {
+  const srv = fakeServer();
+  init({ dsn: DSN, tracesSampleRate: 1 });
+  setRoute("Home");
+  setRoute("Home");
+  setRoute("Order");
+  captureException(new Error("x"));
+  logger.info("order opened");
+  listeners.forEach((l) => l("background"));
+  await vi.waitFor(() => expect(srv.of("log")).toHaveLength(1));
+  expect(srv.of("transaction").map((t) => [t.transaction, t.contexts.trace.op, t.platform])).toEqual([["Home", "navigation", "react-native"], ["Order", "navigation", "react-native"]]);
+  expect(srv.of("event")[0]).toMatchObject({ transaction: "Order", contexts: { trace: { trace_id: srv.of("transaction")[1].contexts.trace.trace_id } } });
 });

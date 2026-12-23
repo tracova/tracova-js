@@ -1,6 +1,6 @@
 # @tracova/react-native
 
-Reports JavaScript errors of a React Native or Expo app to Tracova, also those raised offline. React Native 0.70 or newer; no native code, so it works in Expo Go.
+Reports JavaScript errors and performance of a React Native or Expo app to Tracova, also what happens offline. React Native 0.70 or newer; no native code, so it works in Expo Go.
 
 **Not covered yet:** crashes in native code (Swift, Objective-C, Kotlin, Java, C++).
 
@@ -40,6 +40,17 @@ tracova sourcemaps upload /tmp/main.jsbundle.map --name '~/index.ios.bundle.map'
 ```
 
 An over-the-air update has other source maps: give it its own `release` or `dist`.
+
+## Screens and requests
+
+Say which screen is open, e.g. with React Navigation:
+
+```tsx
+const nav = useNavigationContainerRef();
+<NavigationContainer ref={nav} onReady={() => setRoute(nav.getCurrentRoute()!.name)} onStateChange={() => setRoute(nav.getCurrentRoute()!.name)}>
+```
+
+A screen's loading is then timed with its requests, and errors carry the screen's name. Name your servers, so that the trace continues there: `tracePropagationTargets: ["https://api.example.com/"]`. `startSpan`, `logger` and `tracesSampleRate` work as in [`@tracova/react`](../react#performance). App start, slow frames and native work are not measured.
 
 ## Good to know
 

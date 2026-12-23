@@ -1,12 +1,14 @@
 import type { Dsn } from "./dsn";
 import type { QueueStore } from "./types";
 
-export type Category = "error" | "session";
+export type Category = "error" | "session" | "trace" | "log";
 
 interface Item {
   category: Category;
-  type: "event" | "session";
+  type: "event" | "session" | "transaction" | "log";
   id?: string;
+  /** What it counts as when dropped; default 1. */
+  n?: number;
   /** JSON, always one line. */
   payload: string;
   queued: number;
@@ -40,28 +42,35 @@ export class Transport {
   private skipWait: (() => void) | undefined;
   private closed = false;
   private readonly url: string;
+  private readonly auth: string;
   private readonly fetch: typeof fetch | undefined;
   private restored: Promise<void>;
   private saving: Promise<void> = Promise.resolve();
   private savePending = false;
 
   constructor(private readonly o: TransportOptions) {
-    const sdk = encodeURIComponent(`${o.sdk.name}/${o.sdk.version}`);
+    this.auth = `key=${encodeURIComponent(o.dsn.key)}&sdk=${encodeURIComponent(`${o.sdk.name}/${o.sdk.version}`)}`;
     // In the query, not a header: with a text body the browser then needs no
     // preflight request, and sendBeacon can use the same address.
-    this.url = `${o.dsn.base}/envelope?key=${encodeURIComponent(o.dsn.key)}&sdk=${sdk}`;
+    this.url = `${o.dsn.base}/envelope?${this.auth}`;
     // Taken before breadcrumbs wrap it, so the SDK never records itself.
     this.fetch = typeof fetch === "function" ? fetch.bind(globalThis) : undefined;
     this.restored = o.store ? this.restore(o.store) : Promise.resolve();
   }
 
-  add(category: Category, type: Item["type"], payload: string, id?: string): boolean {
+  add(category: Category, type: Item["type"], payload: string, id?: string, n?: number): boolean {
     if (this.closed) return false;
     if (this.queue.length >= MAX_QUEUE) {
-      this.discard("queue_overflow", category);
-      return false;
+      // An error is worth more than the oldest trace or log.
+      const other = category === "error" ? this.queue.find((i, at) => at > 0 && (i.category === "trace" || i.category === "log")) : undefined;
+      if (!other) {
+        this.discard("queue_overflow", category, n);
+        return false;
+      }
+      this.discard("queue_overflow", other.category, other.n);
+      this.remove(other);
     }
-    this.queue.push({ category, type, payload, queued: Date.now(), ...(id ? { id } : {}) });
+    this.queue.push({ category, type, payload, queued: Date.now(), ...(id ? { id } : {}), ...(n ? { n } : {}) });
     this.save();
     this.run();
     return true;
@@ -116,6 +125,17 @@ export class Transport {
     }
   }
 
+  /** The project's settings for SDKs; undefined when they cannot be read. */
+  async settings(): Promise<Record<string, unknown> | undefined> {
+    try {
+      const res = await this.fetch?.(`${this.o.dsn.base}/config?${this.auth}`, { credentials: "omit" });
+      return res?.ok ? ((await res.json()) as Record<string, unknown>) : undefined;
+    } catch (err) {
+      this.o.log("the project's settings are out of reach", err);
+      return undefined;
+    }
+  }
+
   /** Whether url is one of the SDK's own requests. */
   owns(url: string): boolean {
     return url.startsWith(this.o.dsn.base);
@@ -134,7 +154,7 @@ export class Transport {
       const item = this.queue[0]!;
       const maxAge = this.o.store ? MAX_STORED_AGE : MAX_AGE;
       if (this.isHeld(item.category)) {
-        this.discard("ratelimit_backoff", item.category);
+        this.discard("ratelimit_backoff", item.category, item.n);
         this.remove(item);
         continue;
       }
@@ -144,7 +164,7 @@ export class Transport {
         this.remove(item);
       } else if (out.drop || Date.now() - item.queued > maxAge) {
         attempt = 0;
-        this.discard(out.reason, item.category);
+        this.discard(out.reason, item.category, item.n);
         this.remove(item);
       } else if (this.queue.includes(item)) {
         await this.pause(out.wait || backoff(attempt++));

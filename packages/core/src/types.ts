@@ -74,6 +74,15 @@ export interface Options {
   dist?: string;
   /** Share of events to send, 0 to 1. The project's own rate applies after it. */
   sampleRate?: number;
+  /** Share of traces to record, 0 to 1. Default: the project's setting in
+   * Tracova. 0 turns tracing off. */
+  tracesSampleRate?: number;
+  /** Servers besides the page's own origin that get the trace header:
+   * beginnings of addresses, or patterns. They must allow the header
+   * "traceparent" (CORS). */
+  tracePropagationTargets?: (string | RegExp)[];
+  /** Names this application in the log explorer. */
+  service?: string;
   /** Change an event, or return null to drop it. Secrets are filtered after it. */
   beforeSend?: (event: TracovaEvent) => TracovaEvent | null;
   /** Extra key fragments whose values are never sent. */
