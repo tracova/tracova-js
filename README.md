@@ -6,9 +6,6 @@
 
 The official JavaScript SDKs of Tracova: errors, session replay, performance, metrics, logs and release health for web and mobile apps.
 
-> [!IMPORTANT]
-> **Not on npm yet.** The first version, 0.1.0, is being prepared. Until its version shows in the table below, `npm install` does not work: do not install a package with these names from anywhere else.
-
 ## Packages
 
 | Package | Version | For | Guide |
