@@ -1,8 +1,22 @@
 # @tracova/react
 
-Reports errors and performance of a React application to Tracova, with the steps before an error and, if you want, a replay of them. React 17 or newer.
+[![npm](https://img.shields.io/npm/v/@tracova/react?label=npm)](https://www.npmjs.com/package/@tracova/react)
+[![CI](https://github.com/tracova/tracova-js/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tracova/tracova-js/actions/workflows/ci.yml)
+[![Types included](https://img.shields.io/npm/types/@tracova/react)](https://www.npmjs.com/package/@tracova/react)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/tracova/tracova-js/blob/main/LICENSE)
 
-## Set up
+The official Tracova SDK for React in the browser. It reports errors and performance of your application, with the steps before an error and, if you want, a replay of them.
+
+- **Errors** you did not catch, those while rendering, and those you report, with readable stack traces
+- **Session replay** around errors, with text and inputs masked before they leave the browser
+- **Performance:** page loads, navigations, requests and Core Web Vitals, in one trace with your backend
+- **Metrics, logs and release health**
+
+React 17 or newer. TypeScript types are included.
+
+**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-see-an-error-with-its-source-line) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Context](#context) · [Session replay](#session-replay) · [Performance](#performance) · [Metrics](#metrics) · [Logs](#logs) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
+
+## Quick start
 
 ```bash
 npm install @tracova/react
@@ -25,6 +39,83 @@ createRoot(document.getElementById("root")!).render(
 ```
 
 `init` catches uncaught errors and unhandled promise rejections. `ErrorBoundary` catches errors while rendering, which React keeps from the browser. Report what you handle yourself with `captureException(error)`.
+
+Next.js and other server-rendered applications: call `init` in code that runs in the browser. On a server it does nothing.
+
+## Tutorial: see an error with its source line
+
+You need a project in Tracova, its DSN (settings → keys) and a CI token (settings → tokens).
+
+**1. A new application:**
+
+```bash
+npm create vite@latest hello-tracova -- --template react-ts
+cd hello-tracova && npm install && npm install @tracova/react
+```
+
+**2. Replace `src/main.tsx`:**
+
+```tsx
+import { ErrorBoundary, init, setUser } from "@tracova/react";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+
+init({
+  dsn: import.meta.env.VITE_TRACOVA_DSN,
+  release: "hello@1.0.0",
+  environment: "development",
+  debug: true,
+});
+setUser({ id: "42" });
+
+function Total({ prices }: { prices?: number[] }) {
+  return <p>Total: {prices!.reduce((a, b) => a + b, 0)}</p>; // fails: there are no prices
+}
+
+function App() {
+  const [open, setOpen] = useState(false);
+  return (
+    <ErrorBoundary fallback={({ eventId, reset }) => <p>Sorry. Reference: {eventId} <button onClick={reset}>Try again</button></p>}>
+      <button onClick={() => setOpen(true)}>Show the total</button>
+      {open && <Total />}
+    </ErrorBoundary>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
+```
+
+**3. Let the build write source maps**, in `vite.config.ts`:
+
+```ts
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [react()], build: { sourcemap: "hidden" } });
+```
+
+**4. Build, upload the maps, start.** The [`tracova` command](https://github.com/tracova/tracova-cli#install) does the upload:
+
+```bash
+export VITE_TRACOVA_DSN='https://<key>@<host>/<project_id>'
+npm run build
+TRACOVA_DSN="$VITE_TRACOVA_DSN" TRACOVA_TOKEN='trc_pt_…' tracova sourcemaps upload dist --release hello@1.0.0
+npm run preview
+```
+
+**5. Press the button**, then open the project's issues in Tracova. The issue shows the line in `Total` of `main.tsx`, not minified code, the click before it, and user `42`.
+
+## Production checklist
+
+- [ ] **`release`** is the version you deploy, and the same text in `init` and in `tracova sourcemaps upload`.
+- [ ] **Source maps** are uploaded in the pipeline before the new version is live, and the `.map` files are not served.
+- [ ] **`init` runs first**, before the application renders and before other scripts that may fail.
+- [ ] **`ErrorBoundary`** is around the application, and around parts that may fail alone.
+- [ ] **Content Security Policy** has Tracova's address in `connect-src`.
+- [ ] **`tracePropagationTargets`** names your API if it has another origin, and the API allows the header `traceparent`.
+- [ ] **Personal data:** look at one real event and one replay. `setUser` with an id is enough; an address is rarely needed.
+- [ ] **The project's allowed origins** in Tracova hold your site's.
+- [ ] **`debug` is off.**
 
 ## Readable stack traces
 
@@ -127,3 +218,34 @@ Lines go to the log explorer, linked to the page's trace. They are not printed, 
 - **Crash-free rate.** An uncaught error or rejection counts the visit as crashed; one that a boundary or you handled counts it as errored.
 - **Limits.** At most 30 events in 10 seconds and 100 waiting; the rest is dropped and counted; an error takes the place of a waiting trace, log, metric or replay. What is waiting when the page closes is handed to the browser to send.
 - **Content Security Policy:** add Tracova's address to `connect-src`. If the project restricts origins, add the site's.
+
+## Troubleshooting
+
+Start with `init({ …, debug: true })` and the browser's console.
+
+| What you see | Usually |
+|---|---|
+| Nothing arrives | No DSN in that build: Vite only passes on variables that start with `VITE_` |
+| Requests to Tracova are blocked | An ad blocker, or `connect-src` in the Content Security Policy |
+| 403 from Tracova | The project restricts origins and yours is not in the list |
+| Minified stack traces | `release` (or `dist`) differs between `init` and the upload, or the scripts are served under a path: use `--url-prefix` |
+| The error only says "Script error." | A script of another origin: add `crossorigin="anonymous"` to its tag, and CORS headers to its answer |
+| Requests to the API fail since tracing | The API does not allow the header `traceparent`: allow it, or remove the address from `tracePropagationTargets` |
+| No replays | `replay: true` is missing, the project's replay settings are off, or no error happened |
+| Fewer page loads than visits | The project records 10% unless changed; try `tracesSampleRate: 1` in development |
+
+Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) with the version, the browser and the console output. **Remove the DSN first.**
+
+## Versions
+
+| `@tracova/react` | React | Browsers |
+|---|---|---|
+| 0.1 | 17 and newer | Those that support ES2019 |
+
+- The version you use: `npm ls @tracova/react`. It is also part of every event.
+- Update: `npm install @tracova/react@latest`.
+- Versions follow [Semantic Versioning](https://semver.org). Below 1.0 a minor version may change the API: read the [changelog](https://github.com/tracova/tracova-js/blob/main/CHANGELOG.md) first.
+
+## Links
+
+[React Native SDK](https://github.com/tracova/tracova-js/tree/main/packages/react-native) · [Go SDK](https://github.com/tracova/tracova-go) · [Command line](https://github.com/tracova/tracova-cli) · [Contributing](https://github.com/tracova/tracova-js/blob/main/CONTRIBUTING.md) · [Security](https://github.com/tracova/tracova-js/blob/main/SECURITY.md) · [MIT](https://github.com/tracova/tracova-js/blob/main/LICENSE)

@@ -1,0 +1,38 @@
+# Pushing a tag vX.Y.Z publishes that version (CONTRIBUTING.md, "Releasing").
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: write
+  id-token: write # signs the packages' provenance
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 12 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, registry-url: "https://registry.npmjs.org" }
+      - name: The tag, the packages, the code and the changelog name the same version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          for p in packages/*/package.json; do
+            [ "$(jq -r .version "$p")" = "$v" ] || { echo "::error::$p has another version"; exit 1; }
+          done
+          grep -q "VERSION = \"$v\"" packages/core/src/client.ts || { echo "::error::client.ts has another VERSION"; exit 1; }
+          awk -v v="$v" '/^## /{on=($2==v)} on && !/^## /' CHANGELOG.md > notes.md
+          grep -q . notes.md || { echo "::error::CHANGELOG.md has no section $v"; exit 1; }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Skips a package that already has this version, so a failed run can be repeated.
+      - run: pnpm -r --filter './packages/*' publish --no-git-checks --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: "true"
+      - name: GitHub release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
