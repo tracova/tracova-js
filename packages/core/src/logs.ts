@@ -34,7 +34,7 @@ export class LogBuffer {
     const { service, release, environment = "production" } = this.client.options;
     const head = JSON.stringify({ service, release, environment }).slice(0, -1);
     const n = this.lines.length;
-    this.client.transport?.add("log", "log", `${head},"items":[${this.lines.join(",")}]}`, undefined, n);
+    this.client.transport?.add("log", "log", `${head},"items":[${this.lines.join(",")}]}`, { n });
     this.lines = [];
     this.chars = 0;
   }

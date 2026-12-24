@@ -1,4 +1,5 @@
 import type { Client } from "./client";
+import type { Attributes, MetricOptions } from "./metrics";
 import { Transaction, type Span, type SpanOptions } from "./trace";
 import type { Breadcrumb, CaptureContext, Data, Level, User } from "./types";
 
@@ -61,6 +62,17 @@ const line = (level: Level) => (message: string, attributes?: Data): void => get
 /** Sends lines to Tracova's log explorer, a few seconds later in one request.
  * They are not printed, and an error line is not an issue. */
 export const logger = { debug: line("debug"), info: line("info"), warn: line("warning"), error: line("error") };
+
+/** Counts and measures. Every combination of attribute values is a series of
+ * its own: use values from a short list, never ids or personal data. */
+export const metrics = {
+  /** Adds to a counter: metrics.count("cart.items_added", 1, { source: "search" }). */
+  count: (name: string, value = 1, attributes?: Attributes): void => getClient()?.metrics.add("count", name, value, { attributes }),
+  /** A value that goes up and down; the latest of each minute is kept. */
+  gauge: (name: string, value: number, options?: MetricOptions): void => getClient()?.metrics.add("gauge", name, value, options),
+  /** One of many values whose spread matters, e.g. a duration. */
+  distribution: (name: string, value: number, options?: MetricOptions): void => getClient()?.metrics.add("distribution", name, value, options),
+};
 
 /** Resolves true once everything is sent, false after timeout ms. */
 export const flush = (timeout?: number): Promise<boolean> => getClient()?.flush(timeout) ?? Promise.resolve(true);

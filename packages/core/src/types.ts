@@ -55,8 +55,21 @@ export interface TracovaEvent {
   fingerprint?: string[];
 }
 
+/** A file sent with an event, at most 640 KiB. In JSON the server filters
+ * secret keys; every other content is stored as it is. */
+export interface Attachment {
+  filename: string;
+  /** Default "text/plain" for text, else "application/octet-stream". */
+  contentType?: string;
+  data: string | Uint8Array | ArrayBuffer;
+  /** "screenshot" shows an image beside the error. */
+  type?: "attachment" | "screenshot";
+}
+
 /** What one capture adds to the scope. */
 export interface CaptureContext {
+  /** Files sent with this event only. */
+  attachments?: Attachment[];
   level?: Level;
   tags?: Record<string, string>;
   contexts?: Record<string, Data>;
@@ -85,6 +98,9 @@ export interface Options {
   service?: string;
   /** Change an event, or return null to drop it. Secrets are filtered after it. */
   beforeSend?: (event: TracovaEvent) => TracovaEvent | null;
+  /** The application's state when an error happens, e.g. () => store.getState().
+   * Shown beside the error; secrets are filtered. Leave personal data out. */
+  snapshot?: () => Data | undefined;
   /** Extra key fragments whose values are never sent. */
   scrubKeys?: string[];
   /** Print the SDK's own problems to the console. */
@@ -95,6 +111,15 @@ export interface Options {
 export interface QueueStore {
   load(): Promise<string | null>;
   save(value: string): Promise<void>;
+}
+
+/** Takes part in what a client sends, e.g. session replay. */
+export interface Integration {
+  /** May change an event before beforeSend sees it. */
+  event?(event: TracovaEvent): void;
+  /** The event is on its way. */
+  queued?(event: TracovaEvent): void;
+  breadcrumb?(breadcrumb: Breadcrumb): void;
 }
 
 /** What a platform package adds to the core. */

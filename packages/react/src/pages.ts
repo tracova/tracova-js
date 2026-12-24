@@ -1,5 +1,6 @@
 import { getClient, routeOf, type Client, type Transaction } from "@tracova/core";
 import type { Moved } from "./browser";
+import { startProfile } from "./profile";
 import { observeVitals } from "./vitals";
 
 // Vitals settle long after a page has loaded: its data is sent when the
@@ -23,7 +24,7 @@ export function setRoute(name: string): void {
 }
 
 /** Times page loads and navigations inside the application. */
-export function pages(client: Client): { undo: () => void; moved: Moved } {
+export function pages(client: Client, profilesSampleRate?: number): { undo: () => void; moved: Moved } {
   const vitals = observeVitals();
   let waiting: Transaction | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -36,12 +37,15 @@ export function pages(client: Client): { undo: () => void; moved: Moved } {
     client.sendTransaction(waiting);
     waiting = undefined;
   };
+  let profile: ReturnType<typeof startProfile>;
   const load = client.tracing.page({ op: "pageload", name: pageName(), start: performance.timeOrigin }, (tx) => {
+    profile?.(tx);
     addTimings(tx);
     waiting = tx;
     timer = setTimeout(send, WAIT_FOR_VITALS);
   });
   open = load;
+  if (load?.sampled) profile = startProfile(client, profilesSampleRate);
   if (load) {
     const loaded = load.hold();
     const onLoad = () => setTimeout(() => loaded(performance.timeOrigin + (navigationTiming()?.loadEventEnd || performance.now())), 0);
@@ -67,7 +71,12 @@ export function pages(client: Client): { undo: () => void; moved: Moved } {
         return;
       }
       leave();
-      open = client.tracing.page({ op: "navigation", name: pageName() });
+      let ended: ReturnType<typeof startProfile>;
+      open = client.tracing.page({ op: "navigation", name: pageName() }, (tx) => {
+        ended?.(tx);
+        client.sendTransaction(tx);
+      });
+      if (open?.sampled) ended = startProfile(client, profilesSampleRate);
     },
     undo() {
       leave();

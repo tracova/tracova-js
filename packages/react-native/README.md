@@ -52,6 +52,16 @@ const nav = useNavigationContainerRef();
 
 A screen's loading is then timed with its requests, and errors carry the screen's name. Name your servers, so that the trace continues there: `tracePropagationTargets: ["https://api.example.com/"]`. `startSpan`, `logger` and `tracesSampleRate` work as in [`@tracova/react`](../react#performance). App start, slow frames and native work are not measured.
 
+## State, files and metrics
+
+`snapshot`, `attachments` and `metrics` work as in [`@tracova/react`](../react#context). For a picture of the screen beside an error you handle, take it with a library such as `react-native-view-shot` and attach it:
+
+```ts
+captureException(error, { attachments: [{ filename: "screen.jpg", contentType: "image/jpeg", type: "screenshot", data: bytes }] });
+```
+
+It shows what is on the screen, unmasked. Files are not kept across restarts, only the event is. Session replay and CPU profiles are for browsers only.
+
 ## Good to know
 
 - **A fatal error** delays the end of the app by at most 1.5 seconds, to send the event. If that fails, it is sent at the next start.

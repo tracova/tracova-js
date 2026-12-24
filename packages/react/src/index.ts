@@ -1,9 +1,10 @@
 import { Client, getClient, instrument, setClient, type Options as CoreOptions } from "@tracova/core";
 import { contexts, fields, globalHandlers, lifecycle, navigation, navigationCrumbs } from "./browser";
 import { pages } from "./pages";
+import { replay } from "./replay";
 
-export { addBreadcrumb, captureException, captureMessage, flush, logger, setContext, setTag, setUser, startSpan } from "@tracova/core";
-export type { Breadcrumb, CaptureContext, Level, Span, SpanOptions, SpanStatus, TracovaEvent, User } from "@tracova/core";
+export { addBreadcrumb, captureException, captureMessage, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
+export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User } from "@tracova/core";
 export { setRoute } from "./pages";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "./boundary";
 
@@ -12,6 +13,14 @@ export interface Options extends CoreOptions {
   breadcrumbs?: boolean;
   /** Count page visits for release health (default true; needs a release). */
   sessions?: boolean;
+  /** Record sessions, or the time around errors, as the project's replay
+   * settings in Tracova say (default false). Text and inputs are masked
+   * unless they say otherwise. */
+  replay?: boolean;
+  /** Share of the recorded page loads to profile, 0 to 1 (default 0).
+   * Chromium only, and the page must be served with the header
+   * "Document-Policy: js-profiling". */
+  profilesSampleRate?: number;
 }
 
 let undo: (() => void)[] = [];
@@ -30,10 +39,11 @@ export function init(options: Options): void {
     undo = [globalHandlers(client)];
     const moved = breadcrumbs ? [navigationCrumbs(client)] : [];
     if (tracing) {
-      const p = pages(client); // before lifecycle: the page's data must be queued when that sends it
+      const p = pages(client, options.profilesSampleRate); // before lifecycle: the page's data must be queued when that sends it
       undo.push(p.undo);
       moved.push(p.moved);
     }
+    if (options.replay) undo.push(replay(client));
     undo.push(lifecycle(client, options.sessions !== false), navigation(...moved));
     if (breadcrumbs || tracing) undo.push(instrument(client, { breadcrumbs, tracing }));
   } catch (err) {

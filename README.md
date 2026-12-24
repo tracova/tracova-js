@@ -1,6 +1,6 @@
 # tracova-js
 
-Errors, performance, logs and release health for JavaScript applications, sent to Tracova.
+Errors, session replay, performance, metrics, logs and release health for JavaScript applications, sent to Tracova.
 
 | Package | For |
 |---|---|

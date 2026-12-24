@@ -1,4 +1,6 @@
+import { attachmentParts } from "./attachments";
 import { LogBuffer } from "./logs";
+import { MetricBuffer } from "./metrics";
 import type { Transaction } from "./trace";
 import { Tracing } from "./tracing";
 import { parseDsn } from "./dsn";
@@ -6,13 +8,14 @@ import { uuid } from "./id";
 import { createScrubber, type Scrubber } from "./scrub";
 import { exceptionsOf } from "./stack";
 import { Session } from "./session";
-import { Transport } from "./transport";
-import type { Breadcrumb, CaptureContext, Data, Level, Options, Platform, TracovaEvent, User } from "./types";
+import { Transport, type Part } from "./transport";
+import type { Breadcrumb, CaptureContext, Data, Integration, Level, Options, Platform, TracovaEvent, User } from "./types";
 
 export const VERSION = "0.1.0";
 
 const MAX_BREADCRUMBS = 100;
 const MAX_EVENT_CHARS = 400_000; // the server takes 512 KiB
+const MAX_SNAPSHOT_CHARS = 200_000; // the server takes 256 KiB
 // A render loop can throw thousands of errors a second.
 const BURST = 30;
 const BURST_WINDOW = 10_000;
@@ -22,8 +25,10 @@ export class Client {
   readonly scrub: Scrubber;
   readonly transport: Transport | undefined;
   readonly tracing: Tracing;
+  readonly metrics: MetricBuffer;
+  user: User | undefined;
   private readonly logs: LogBuffer;
-  private user: User | undefined;
+  private integrations: Integration[] = [];
   private tags: Record<string, string> = {};
   private contexts: Record<string, Data> = {};
   private breadcrumbs: Breadcrumb[] = [];
@@ -39,6 +44,7 @@ export class Client {
     }
     this.tracing = new Tracing(this, options.tracesSampleRate);
     this.logs = new LogBuffer(this);
+    this.metrics = new MetricBuffer(this);
     if (!options.dsn) {
       this.log("no DSN: nothing will be sent");
       return;
@@ -46,6 +52,14 @@ export class Client {
     this.transport = new Transport({
       dsn: parseDsn(options.dsn), sdk: { name: platform.sdkName, version: VERSION }, log: this.log, ...(platform.store ? { store: platform.store } : {}),
     });
+  }
+
+  /** Lets i take part in what is sent; returns the undo. */
+  use(i: Integration): () => void {
+    this.integrations.push(i);
+    return () => {
+      this.integrations = this.integrations.filter((x) => x !== i);
+    };
   }
 
   /** Reports anything thrown; returns the event id, or "" when nothing is sent. */
@@ -84,8 +98,10 @@ export class Client {
 
   addBreadcrumb(b: Breadcrumb): void {
     // Copied now: the caller may change the data before an event is sent.
-    this.breadcrumbs.push(this.scrub.value({ timestamp: new Date().toISOString(), ...b }) as Breadcrumb);
+    const copy = this.scrub.value({ timestamp: new Date().toISOString(), ...b }) as Breadcrumb;
+    this.breadcrumbs.push(copy);
     if (this.breadcrumbs.length > MAX_BREADCRUMBS) this.breadcrumbs.shift();
+    this.each((i) => i.breadcrumb?.(copy));
   }
 
   /** Starts counting this use of the application for release health. */
@@ -136,6 +152,7 @@ export class Client {
   /** Queues what is still being collected, e.g. before the page goes. */
   drain(): void {
     this.logs.send();
+    this.metrics.send();
   }
 
   flush(timeout = 2000): Promise<boolean> {
@@ -154,6 +171,30 @@ export class Client {
   readonly log = (...args: unknown[]): void => {
     if (this.options.debug) originalWarn("[tracova]", ...args);
   };
+
+  private each(f: (i: Integration) => void): void {
+    for (const i of this.integrations) {
+      try {
+        f(i);
+      } catch (err) {
+        this.log("an integration failed", err);
+      }
+    }
+  }
+
+  /** What the application says about its state, if it does. */
+  private snapshot(): Part[] {
+    try {
+      const state = this.options.snapshot?.();
+      if (!state) return [];
+      const body = JSON.stringify(this.scrub.value(state));
+      if (body.length <= MAX_SNAPSHOT_CHARS) return [{ header: { type: "snapshot" }, body }];
+      this.log("snapshot too large: left out");
+    } catch (err) {
+      this.log("snapshot lost", err);
+    }
+    return [];
+  }
 
   // Nothing here may break the application: a bug, also in beforeSend, only
   // loses the event.
@@ -187,6 +228,8 @@ export class Client {
         return "";
       }
       this.recent.push(now);
+      const failed = base.level === "error" || base.level === "fatal";
+      this.each((i) => i.event?.(event!));
       if (o.beforeSend && !(event = o.beforeSend(event))) {
         transport.discard("before_send", "error");
         return "";
@@ -194,13 +237,17 @@ export class Client {
       let payload = JSON.stringify(this.scrub.event(event));
       if (payload.length > MAX_EVENT_CHARS) {
         this.log("event too large: sent without breadcrumbs and contexts");
-        payload = JSON.stringify(this.scrub.event({ ...event, breadcrumbs: [], contexts: trace ? { trace } : {} }));
+        payload = JSON.stringify(this.scrub.event({ ...event, breadcrumbs: [], contexts: { ...(trace ? { trace } : {}), ...(event.contexts?.replay ? { replay: event.contexts.replay } : {}) } }));
       }
       if (payload.length > MAX_EVENT_CHARS) {
         transport.discard("too_large", "error");
         return "";
       }
-      return transport.add("error", "event", payload, event.event_id) ? event.event_id : "";
+      const parts = [...(failed ? this.snapshot() : []), ...attachmentParts(context.attachments, this.log)];
+      if (!transport.add("error", "event", payload, { id: event.event_id, ...(parts.length ? { parts } : {}) })) return "";
+      const sent = event;
+      this.each((i) => i.queued?.(sent));
+      return sent.event_id;
     } catch (err) {
       this.log("event lost", err);
       return "";
