@@ -11,7 +11,7 @@ import { Session } from "./session";
 import { Transport, type Part } from "./transport";
 import type { Breadcrumb, CaptureContext, Data, Integration, Level, Options, Platform, TracovaEvent, User } from "./types";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 
 const MAX_BREADCRUMBS = 100;
 const MAX_EVENT_CHARS = 400_000; // the server takes 512 KiB

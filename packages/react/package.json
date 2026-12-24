@@ -1,6 +1,6 @@
 {
   "name": "@tracova/react",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Errors, performance, logs and release health for React",
   "license": "MIT",
   "keywords": ["tracova", "error-tracking", "monitoring", "observability", "performance", "react", "session-replay", "web-vitals"],
