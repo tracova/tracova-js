@@ -53,7 +53,9 @@ export function navigation(...each: Moved[]): Undo {
 }
 
 export const navigationCrumbs = (client: Client): Moved => (from, to) =>
-  client.addBreadcrumb({ type: "navigation", category: "navigation", data: { from: client.scrub.url(from), to: client.scrub.url(to) } });
+  client.addBreadcrumb({ type: "navigation", category: "navigation", message: path(client.scrub.url(to)), data: { from: client.scrub.url(from), to: client.scrub.url(to) } });
+
+const path = (url: string): string => (url.startsWith(`${location.origin}/`) ? url.slice(location.origin.length) : url);
 
 /** Counts page visits, and sends what is waiting before the page goes. */
 export function lifecycle(client: Client, sessions: boolean): Undo {

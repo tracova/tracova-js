@@ -2,6 +2,11 @@
 
 `@tracova/core`, `@tracova/react` and `@tracova/react-native` share one version. Versions follow [Semantic Versioning](https://semver.org). Below 1.0, a minor version may change the API; it is then listed under **Changed**.
 
+## Unreleased
+
+- Clicks and changed fields are breadcrumbs, and steps of a session replay: the element's name in the code, never its text or value (React)
+- Navigation breadcrumbs say which page was opened (React)
+
 ## 0.1.0 (2026-12-24)
 
 The first version.

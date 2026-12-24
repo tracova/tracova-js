@@ -21,7 +21,7 @@ export interface ReplaySettings {
 }
 
 const MASK = "[data-tracova-mask]";
-const BLOCK = "[data-tracova-block]";
+export const BLOCK = "[data-tracova-block]";
 // Whatever the settings say, these are never recorded.
 const SECRET_FIELD = /passw|passcode|secret|token|otp|one-time|pin\b|cvv|cvc|csc|card-?_?(num|no)|cc-|iban|ssn/i;
 // Attributes a visitor can read, or hears.

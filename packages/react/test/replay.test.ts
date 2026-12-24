@@ -60,6 +60,7 @@ it("keeps the time before an error, links both, and masks everything readable", 
   document.querySelector("h1")!.setAttribute("title", "Bye Ada");
   addBreadcrumb({ type: "http", category: "fetch", data: { method: "GET", url: "/api?token=abc123", status_code: 500, duration_ms: 20 } });
   addBreadcrumb({ category: "cart", message: "item added" });
+  document.querySelector<HTMLElement>("#city")!.click();
   captureMessage("not worth a replay");
   await flush();
   expect(segments(srv.items)).toHaveLength(0);
@@ -80,6 +81,7 @@ it("keeps the time before an error, links both, and masks everything readable", 
   const custom = s!.events.filter((e) => e.type === 5).map((e) => [e.data.tag, e.data.payload]);
   expect(custom).toContainEqual(["performanceSpan", expect.objectContaining({ op: "resource.fetch", data: { method: "GET", statusCode: 500 } })]);
   expect(custom).toContainEqual(["breadcrumb", expect.objectContaining({ category: "cart", message: "item added" })]);
+  expect(custom).toContainEqual(["breadcrumb", expect.objectContaining({ category: "ui.click", message: "input#city" })]);
 });
 
 it("always hides secret fields, and what a rule names, when masking is off", async () => {

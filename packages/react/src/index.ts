@@ -1,5 +1,6 @@
 import { Client, getClient, instrument, setClient, type Options as CoreOptions } from "@tracova/core";
 import { contexts, fields, globalHandlers, lifecycle, navigation, navigationCrumbs } from "./browser";
+import { clickCrumbs } from "./clicks";
 import { pages } from "./pages";
 import { replay } from "./replay";
 
@@ -9,7 +10,7 @@ export { setRoute } from "./pages";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "./boundary";
 
 export interface Options extends CoreOptions {
-  /** Record console, network and navigation steps (default true). */
+  /** Record clicks, changed fields, console, network and navigation steps (default true). */
   breadcrumbs?: boolean;
   /** Count page visits for release health (default true; needs a release). */
   sessions?: boolean;
@@ -44,6 +45,7 @@ export function init(options: Options): void {
       moved.push(p.moved);
     }
     if (options.replay) undo.push(replay(client));
+    if (breadcrumbs) undo.push(clickCrumbs(client));
     undo.push(lifecycle(client, options.sessions !== false), navigation(...moved));
     if (breadcrumbs || tracing) undo.push(instrument(client, { breadcrumbs, tracing }));
   } catch (err) {

@@ -52,7 +52,7 @@ it("catches uncaught errors and rejections, with navigation steps", async () => 
   await flush();
   const events = srv.of("event");
   expect(events.map((e) => [e.exception[0].value, e.exception[0].mechanism.handled])).toEqual([["uncaught", false], ["rejected", false]]);
-  expect(events[0]).toMatchObject({ transaction: "/orders", breadcrumbs: [{ category: "navigation" }] });
+  expect(events[0]).toMatchObject({ transaction: "/orders", breadcrumbs: [{ category: "navigation", message: "/orders?token=[Filtered]" }] });
   expect(JSON.stringify(events)).not.toContain("token=s");
   expect(srv.of("session")).toHaveLength(0); // no release
 });

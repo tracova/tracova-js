@@ -208,13 +208,13 @@ Lines go to the log explorer, linked to the page's trace. They are not printed, 
 | `service` | | Name in the log explorer, and of metrics and profiles |
 | `beforeSend` | | Change an error event, or return `null` to drop it |
 | `scrubKeys` | | More key fragments whose values are never sent |
-| `breadcrumbs` | `true` | Console, network and navigation steps |
+| `breadcrumbs` | `true` | Clicks, changed fields, console, network and navigation steps |
 | `sessions` | `true` | Count page visits for the crash-free rate |
 | `debug` | `false` | Print the SDK's own problems |
 
 ## Good to know
 
-- **Privacy.** Values under keys such as `password`, `token` and `authorization` are replaced before sending, also in addresses. Request and response bodies are never read. Console messages and page addresses are recorded; page loads carry the user you set and the addresses of requests without their query. Turn `breadcrumbs` off, or edit them in `beforeSend`, if yours hold personal data.
+- **Privacy.** Values under keys such as `password`, `token` and `authorization` are replaced before sending, also in addresses. Request and response bodies are never read. Of a click or a changed field, the element's tag and its `id`, `data-testid`, `name` or classes are recorded, never its text or value; inside `data-tracova-block`, only the blocked element. Console messages and page addresses are recorded; page loads carry the user you set and the addresses of requests without their query. Turn `breadcrumbs` off, or edit them in `beforeSend`, if yours hold personal data.
 - **Crash-free rate.** An uncaught error or rejection counts the visit as crashed; one that a boundary or you handled counts it as errored.
 - **Limits.** At most 30 events in 10 seconds and 100 waiting; the rest is dropped and counted; an error takes the place of a waiting trace, log, metric or replay. What is waiting when the page closes is handed to the browser to send.
 - **Content Security Policy:** add Tracova's address to `connect-src`. If the project restricts origins, add the site's.
