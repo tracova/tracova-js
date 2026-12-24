@@ -2,7 +2,7 @@
 
 `@tracova/core`, `@tracova/react` and `@tracova/react-native` share one version. Versions follow [Semantic Versioning](https://semver.org). Below 1.0, a minor version may change the API; it is then listed under **Changed**.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-24)
 
 The first version.
 
