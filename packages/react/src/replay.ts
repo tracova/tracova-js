@@ -95,7 +95,7 @@ class Recorder {
   start(): Undo {
     this.begin();
     this.timer = setInterval(() => this.tick(), SEND_EVERY);
-    const leave = this.client.use({ event: this.onEvent, queued: this.onQueued, breadcrumb: this.onBreadcrumb });
+    const leave = this.client.use({ event: this.onEvent, queued: this.onQueued, reported: this.onReported, breadcrumb: this.onBreadcrumb });
     const onHide = () => {
       this.send(true);
       this.keep();
@@ -271,12 +271,24 @@ class Recorder {
     if (e.contexts?.replay?.replay_id !== this.state.id) return;
     this.errors.add(e.event_id);
     if (this.state.mode !== "buffer" || !this.s.trigger_conditions.levels.includes(e.level)) return;
+    this.save();
+  };
+
+  // Whatever levels the project keeps: a person took the time to write.
+  private readonly onReported = (): string | undefined => {
+    if (!this.stopRecording || this.paused) return undefined;
+    if (this.state.mode === "buffer") this.save();
+    return this.state.id;
+  };
+
+  /** Keeps what was buffered, and records on for a while. */
+  private save(): void {
     this.tailEnd = Date.now() + TAIL;
     if (!this.buffering) return;
     this.buffering = false;
     // What the error does to the page belongs to it.
     setTimeout(() => this.send(), 500);
-  };
+  }
 
   private readonly onBreadcrumb = (b: Breadcrumb): void => {
     if (!this.stopRecording || this.paused || (this.reduced && b.category === "console")) return;

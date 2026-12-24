@@ -107,6 +107,20 @@ export interface Options {
   debug?: boolean;
 }
 
+/** What a user writes in "Report a problem". */
+export interface UserReport {
+  message: string;
+  /** Default "problem". */
+  kind?: "problem" | "question";
+  /** How the team can answer, if the person wants that. */
+  name?: string;
+  email?: string;
+  phone?: string;
+  /** The event it is about, e.g. from an ErrorBoundary's fallback. Default:
+   * the last error of the past ten minutes. */
+  eventId?: string;
+}
+
 /** Where unsent items wait across restarts (React Native). */
 export interface QueueStore {
   load(): Promise<string | null>;
@@ -120,6 +134,8 @@ export interface Integration {
   /** The event is on its way. */
   queued?(event: TracovaEvent): void;
   breadcrumb?(breadcrumb: Breadcrumb): void;
+  /** A user reports something: returns the id of the replay that shows it, and keeps that replay. */
+  reported?(): string | undefined;
 }
 
 /** What a platform package adds to the core. */

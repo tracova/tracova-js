@@ -16,7 +16,7 @@ React Native 0.70 or newer. No native code, so it works in Expo Go. TypeScript t
 
 > **Not covered yet:** crashes in native code (Swift, Objective-C, Kotlin, Java, C++).
 
-**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-an-error-from-your-phone) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Screens and requests](#screens-and-requests) · [State, files and metrics](#state-files-and-metrics) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
+**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-an-error-from-your-phone) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Screens and requests](#screens-and-requests) · [State, files and metrics](#state-files-and-metrics) · [Reports from your users](#reports-from-your-users) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
 
 ## Quick start
 
@@ -134,6 +134,14 @@ captureException(error, { attachments: [{ filename: "screen.jpg", contentType: "
 
 It shows what is on the screen, unmasked. Files are not kept across restarts, only the event is. Session replay and CPU profiles are for browsers only.
 
+## Reports from your users
+
+```ts
+const id = captureUserReport({ message, email }); // also: kind ("problem" or "question"), name, phone, eventId
+```
+
+Call it from a form of your own. The report arrives in Tracova under "User reports", with the release, the screen, the trace and the last error of the past ten minutes. What is written offline goes out later. It returns `""` when nothing is sent.
+
 ## Options
 
 Those of [`@tracova/react`](https://github.com/tracova/tracova-js/tree/main/packages/react#options) except `replay` and `profilesSampleRate`, and:
@@ -169,7 +177,7 @@ Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) w
 
 | `@tracova/react-native` | React Native | React | Expo Go |
 |---|---|---|---|
-| 0.1 | 0.70 and newer | 17 and newer | Yes |
+| 0.1, 0.2 | 0.70 and newer | 17 and newer | Yes |
 
 - The version you use: `npm ls @tracova/react-native`. It is also part of every event.
 - Update: `npx expo install @tracova/react-native@latest`.

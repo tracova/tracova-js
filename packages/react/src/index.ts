@@ -4,10 +4,11 @@ import { clickCrumbs } from "./clicks";
 import { pages } from "./pages";
 import { replay } from "./replay";
 
-export { addBreadcrumb, captureException, captureMessage, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
-export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User } from "@tracova/core";
+export { addBreadcrumb, captureException, captureMessage, captureUserReport, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
+export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User, UserReport } from "@tracova/core";
 export { setRoute } from "./pages";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "./boundary";
+export { ReportProblem, type ReportProblemProps, type ReportWords } from "./report";
 
 export interface Options extends CoreOptions {
   /** Record clicks, changed fields, console, network and navigation steps (default true). */

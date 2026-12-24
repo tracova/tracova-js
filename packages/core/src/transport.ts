@@ -2,8 +2,8 @@ import { concat, utf8 } from "./bytes";
 import type { Dsn } from "./dsn";
 import type { QueueStore } from "./types";
 
-export type Category = "error" | "session" | "trace" | "log" | "metric" | "profile" | "replay";
-type ItemType = "event" | "session" | "transaction" | "log" | "metric" | "profile" | "replay_event";
+export type Category = "error" | "session" | "trace" | "log" | "metric" | "profile" | "replay" | "user_report";
+type ItemType = "event" | "session" | "transaction" | "log" | "metric" | "profile" | "replay_event" | "user_report";
 
 /** One more item of an envelope, e.g. an attachment. */
 export interface Part {
@@ -86,8 +86,9 @@ export class Transport {
       return false;
     }
     if (this.queue.length >= MAX_QUEUE) {
-      // An error is worth more than the oldest trace, log or measurement.
-      const other = category === "error" ? this.queue.find((i, at) => at > 0 && i.category !== "error" && i.category !== "session") : undefined;
+      // An error, or what a person wrote, is worth more than the oldest trace, log or measurement.
+      const worth = category === "error" || category === "user_report";
+      const other = worth ? this.queue.find((i, at) => at > 0 && i.category !== "error" && i.category !== "session" && i.category !== "user_report") : undefined;
       if (!other) {
         this.discard("queue_overflow", category, n);
         return false;

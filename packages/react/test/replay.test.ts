@@ -2,7 +2,7 @@
 import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DSN, fakeServer, parse, type Item } from "../../core/test/helpers";
-import { addBreadcrumb, captureException, captureMessage, close, flush, init, setUser, type Options } from "../src";
+import { addBreadcrumb, captureException, captureMessage, captureUserReport, close, flush, init, setUser, type Options } from "../src";
 
 const settings = (over: object = {}) => ({
   replay: { session_sample_rate: 0, error_sample_rate: 1, max_duration_s: 3600, recording_mode: "normal", mask_all_text: true, mask_all_inputs: true,
@@ -150,4 +150,19 @@ it("does not send a replay for an error that beforeSend drops", async () => {
   await settle(600);
   await flush();
   expect(segments(srv.items)).toHaveLength(0);
+});
+
+it("keeps the buffered replay when a user reports something", async () => {
+  // Not one level is kept, but a person wrote.
+  const srv = fakeServer(undefined, settings({ trigger_conditions: { levels: [] } }));
+  await begin();
+  captureException(new Error("not kept"));
+  await settle(700);
+  expect(segments(srv.items)).toHaveLength(0);
+  expect(captureUserReport({ message: "I cannot pay" })).not.toBe("");
+  await settle(700);
+  await flush();
+  const [r] = srv.of("user_report");
+  const [s] = segments(srv.items);
+  expect(s!.header).toMatchObject({ replay_id: r.replay_id, mode: "buffer", segment_id: 0 });
 });

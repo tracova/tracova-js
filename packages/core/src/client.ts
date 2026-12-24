@@ -9,9 +9,9 @@ import { createScrubber, type Scrubber } from "./scrub";
 import { exceptionsOf } from "./stack";
 import { Session } from "./session";
 import { Transport, type Part } from "./transport";
-import type { Breadcrumb, CaptureContext, Data, Integration, Level, Options, Platform, TracovaEvent, User } from "./types";
+import type { Breadcrumb, CaptureContext, Data, Integration, Level, Options, Platform, TracovaEvent, User, UserReport } from "./types";
 
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 
 const MAX_BREADCRUMBS = 100;
 const MAX_EVENT_CHARS = 400_000; // the server takes 512 KiB
@@ -19,6 +19,9 @@ const MAX_SNAPSHOT_CHARS = 200_000; // the server takes 256 KiB
 // A render loop can throw thousands of errors a second.
 const BURST = 30;
 const BURST_WINDOW = 10_000;
+const MAX_REPORT_CHARS = 4000; // the server cuts there
+// Later, a report is hardly about that error.
+const RECENT_ERROR = 10 * 60_000;
 
 /** Holds the scope of an application and sends its events. */
 export class Client {
@@ -35,6 +38,7 @@ export class Client {
   private seen = new WeakSet<object>();
   private recent: number[] = [];
   private session: Session | undefined;
+  private lastError: { id: string; at: number } | undefined;
 
   constructor(readonly options: Options, private readonly platform: Platform) {
     this.scrub = createScrubber(options.scrubKeys);
@@ -80,6 +84,31 @@ export class Client {
   captureMessage(message: string, context: CaptureContext | Level = {}): string {
     const c = typeof context === "string" ? { level: context } : context;
     return this.capture(() => ({ level: c.level ?? "info", message }), c);
+  }
+
+  /** Sends what a user wrote; returns the report's id, or "" when nothing is sent. */
+  captureUserReport(report: UserReport): string {
+    const transport = this.transport;
+    if (!transport) return "";
+    try {
+      const message = String(report.message ?? "").trim().slice(0, MAX_REPORT_CHARS);
+      if (!message || transport.isHeld("user_report")) return "";
+      const { release, environment = "production" } = this.options;
+      const { fields, platform } = this.platform;
+      const last = this.lastError && Date.now() - this.lastError.at < RECENT_ERROR ? this.lastError.id : undefined;
+      let replay_id: string | undefined;
+      this.each((i) => (replay_id = i.reported?.() ?? replay_id));
+      const id = uuid();
+      const payload = JSON.stringify(this.scrub.value({
+        report_id: id, kind: report.kind ?? "problem", message, name: report.name, email: report.email, phone: report.phone,
+        user_id: this.user?.id, platform, environment, release, route: fields?.().transaction,
+        event_id: report.eventId || last, trace_id: this.tracing.link()?.trace_id, replay_id,
+      }));
+      return transport.add("user_report", "user_report", payload) ? id : "";
+    } catch (err) {
+      this.log("user report lost", err);
+      return "";
+    }
   }
 
   setUser(user: User | null): void {
@@ -246,6 +275,7 @@ export class Client {
       const parts = [...(failed ? this.snapshot() : []), ...attachmentParts(context.attachments, this.log)];
       if (!transport.add("error", "event", payload, { id: event.event_id, ...(parts.length ? { parts } : {}) })) return "";
       const sent = event;
+      if (failed) this.lastError = { id: sent.event_id, at: Date.now() };
       this.each((i) => i.queued?.(sent));
       return sent.event_id;
     } catch (err) {

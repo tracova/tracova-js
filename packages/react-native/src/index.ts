@@ -1,8 +1,8 @@
 import { Client, getClient, instrument, setClient, type Data, type Options as CoreOptions } from "@tracova/core";
 import { contexts, frame, globalHandlers, lifecycle, storeOf, type Storage } from "./native";
 
-export { addBreadcrumb, captureException, captureMessage, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
-export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User } from "@tracova/core";
+export { addBreadcrumb, captureException, captureMessage, captureUserReport, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
+export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User, UserReport } from "@tracova/core";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "../../react/src/boundary";
 export type { Storage } from "./native";
 

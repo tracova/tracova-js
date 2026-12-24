@@ -10,11 +10,12 @@ The official Tracova SDK for React in the browser. It reports errors and perform
 - **Errors** you did not catch, those while rendering, and those you report, with readable stack traces
 - **Session replay** around errors, with text and inputs masked before they leave the browser
 - **Performance:** page loads, navigations, requests and Core Web Vitals, in one trace with your backend
+- **"Report a problem":** what your users tell you, with the error and the replay it is about
 - **Metrics, logs and release health**
 
 React 17 or newer. TypeScript types are included.
 
-**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-see-an-error-with-its-source-line) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Context](#context) · [Session replay](#session-replay) · [Performance](#performance) · [Metrics](#metrics) · [Logs](#logs) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
+**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-see-an-error-with-its-source-line) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Context](#context) · [Session replay](#session-replay) · [Report a problem](#report-a-problem) · [Performance](#performance) · [Metrics](#metrics) · [Logs](#logs) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
 
 ## Quick start
 
@@ -157,6 +158,35 @@ What is recorded is decided by the project's replay settings in Tracova: by defa
 
 Passwords, card fields and one-time codes are masked whatever the settings say. Not recorded: `<canvas>`, and frames of other origins.
 
+## Report a problem
+
+```tsx
+import { ReportProblem } from "@tracova/react";
+
+<ReportProblem />
+```
+
+A button and a dialog: what happened, and optionally a name and an address to answer. The report arrives in Tracova under "User reports", with the release, the page, the trace, the last error of the past ten minutes and, with `replay: true`, the replay.
+
+| Property | Default | |
+|---|---|---|
+| `trigger` | a plain button | Your own button or link; it opens the dialog |
+| `contact` | `"optional"` | `"required"`, or `"none"` to ask for no name or address |
+| `eventId` | the last error | The error it is about, e.g. in an `ErrorBoundary`: `fallback={({ eventId }) => <ReportProblem eventId={eventId} />}` |
+| `words` | English | Any of the dialog's texts, e.g. in another language |
+| `className` | | Your style; without it, the browser's light or dark colours |
+| `onSent` | | Called with the report's id |
+
+If you gave `setUser` an email address, the dialog shows it, and the person can change or remove it before sending. The dialog is never part of a replay.
+
+With a form of your own:
+
+```ts
+const id = captureUserReport({ message, email }); // also: kind, name, phone, eventId
+```
+
+It returns `""` when nothing is sent: no DSN, an empty message, or too many reports.
+
 ## Performance
 
 Page loads and navigations are timed with their requests, scripts and Core Web Vitals (LCP, INP, CLS, FCP, TTFB). A request to your backend continues there: with [`tracova-go`](https://github.com/tracova/tracova-go), or anything that reads the `traceparent` header, one trace shows both sides.
@@ -216,7 +246,7 @@ Lines go to the log explorer, linked to the page's trace. They are not printed, 
 
 - **Privacy.** Values under keys such as `password`, `token` and `authorization` are replaced before sending, also in addresses. Request and response bodies are never read. Of a click or a changed field, the element's tag and its `id`, `data-testid`, `name` or classes are recorded, never its text or value; inside `data-tracova-block`, only the blocked element. Console messages and page addresses are recorded; page loads carry the user you set and the addresses of requests without their query. Turn `breadcrumbs` off, or edit them in `beforeSend`, if yours hold personal data.
 - **Crash-free rate.** An uncaught error or rejection counts the visit as crashed; one that a boundary or you handled counts it as errored.
-- **Limits.** At most 30 events in 10 seconds and 100 waiting; the rest is dropped and counted; an error takes the place of a waiting trace, log, metric or replay. What is waiting when the page closes is handed to the browser to send.
+- **Limits.** At most 30 events in 10 seconds and 100 waiting; the rest is dropped and counted; an error or a user's report takes the place of a waiting trace, log, metric or replay. What is waiting when the page closes is handed to the browser to send.
 - **Content Security Policy:** add Tracova's address to `connect-src`. If the project restricts origins, add the site's.
 
 ## Troubleshooting
@@ -232,6 +262,7 @@ Start with `init({ …, debug: true })` and the browser's console.
 | The error only says "Script error." | A script of another origin: add `crossorigin="anonymous"` to its tag, and CORS headers to its answer |
 | Requests to the API fail since tracing | The API does not allow the header `traceparent`: allow it, or remove the address from `tracePropagationTargets` |
 | No replays | `replay: true` is missing, the project's replay settings are off, or no error happened |
+| A report is sent but not in Tracova | The Tracova server is older than user reports |
 | Fewer page loads than visits | The project records 10% unless changed; try `tracesSampleRate: 1` in development |
 
 Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) with the version, the browser and the console output. **Remove the DSN first.**
@@ -240,7 +271,7 @@ Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) w
 
 | `@tracova/react` | React | Browsers |
 |---|---|---|
-| 0.1 | 17 and newer | Those that support ES2019 |
+| 0.1, 0.2 | 17 and newer | Those that support ES2019 |
 
 - The version you use: `npm ls @tracova/react`. It is also part of every event.
 - Update: `npm install @tracova/react@latest`.

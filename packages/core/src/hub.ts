@@ -1,7 +1,7 @@
 import type { Client } from "./client";
 import type { Attributes, MetricOptions } from "./metrics";
 import { Transaction, type Span, type SpanOptions } from "./trace";
-import type { Breadcrumb, CaptureContext, Data, Level, User } from "./types";
+import type { Breadcrumb, CaptureContext, Data, Level, User, UserReport } from "./types";
 
 // Kept on globalThis: a bundle may hold this module twice (ESM and CJS).
 const slot = Symbol.for("tracova.client");
@@ -18,6 +18,11 @@ export const captureException = (thrown: unknown, context?: CaptureContext): str
 
 /** Reports a message (level info unless given). */
 export const captureMessage = (message: string, context?: CaptureContext | Level): string => getClient()?.captureMessage(message, context) ?? "";
+
+/** Sends what a user wrote in "Report a problem" to your team's inbox, with
+ * the release, the page, the last error and the replay. Returns the report's
+ * id, or "" when nothing is sent. */
+export const captureUserReport = (report: UserReport): string => getClient()?.captureUserReport(report) ?? "";
 
 /** Says who is using the application; null after sign-out. */
 export const setUser = (user: User | null): void => getClient()?.setUser(user);

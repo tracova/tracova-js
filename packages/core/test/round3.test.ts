@@ -31,7 +31,7 @@ describe("metrics", () => {
     metrics.distribution("wait", 120, { unit: "ms", attributes: { ok: true } });
     metrics.distribution("wait", NaN);
     await c.flush();
-    expect(srv.urls).toEqual(["https://tracova.test/api/v1/ingest/otlp/v1/metrics?key=k1&sdk=test%2F0.1.1"]);
+    expect(srv.urls).toEqual(["https://tracova.test/api/v1/ingest/otlp/v1/metrics?key=k1&sdk=test%2F0.2.0"]);
     const [sent] = srv.of("metrics");
     const p = pointsOf(sent);
     expect(p.cart!.map((x) => x.asDouble)).toEqual([3, 1]);

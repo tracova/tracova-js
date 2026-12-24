@@ -2,6 +2,14 @@
 
 `@tracova/core`, `@tracova/react` and `@tracova/react-native` share one version. Versions follow [Semantic Versioning](https://semver.org). Below 1.0, a minor version may change the API; it is then listed under **Changed**.
 
+## 0.2.0 (not released)
+
+- `captureUserReport`: sends what a user writes to your team's inbox, with the release, page, last error, trace and replay
+- `ReportProblem`: a "Report a problem" button and dialog (React)
+- A user's report keeps the replay before it, as an error does (React)
+
+A Tracova server from before user reports ignores them.
+
 ## 0.1.1 (2026-12-24)
 
 - Clicks and changed fields are breadcrumbs, and steps of a session replay: the element's name in the code, never its text or value (React)

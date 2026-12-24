@@ -1,4 +1,4 @@
-import { ErrorBoundary, init, logger, metrics, setUser } from "@tracova/react";
+import { ErrorBoundary, init, logger, metrics, ReportProblem, setUser } from "@tracova/react";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { totalOf } from "./cart";
@@ -24,6 +24,7 @@ function App() {
       <button id="handler" onClick={() => { throw new Error("failed in a click handler"); }}>Fail in a handler</button>
       <button id="promise" onClick={() => void fetch("/missing.json").then(() => Promise.reject(new Error("failed in a promise")))}>Fail in a promise</button>
       <button id="api" onClick={() => { logger.info("calling the API", { button: "api" }); metrics.count("api.calls", 1, { button: "api" }); void fetch(`${api}/ok`); }}>Call the API</button>
+      <ReportProblem trigger={<button id="report">Report a problem</button>} />
       <ErrorBoundary fallback={({ eventId, reset }) => <p>Sorry. Reference: {eventId} <button onClick={reset}>Try again</button></p>}>
         {open && <Cart />}
       </ErrorBoundary>

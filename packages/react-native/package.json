@@ -1,6 +1,6 @@
 {
   "name": "@tracova/react-native",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Errors, performance, logs and release health for React Native and Expo",
   "license": "MIT",
   "keywords": ["tracova", "error-tracking", "monitoring", "observability", "performance", "react-native", "expo", "mobile"],
