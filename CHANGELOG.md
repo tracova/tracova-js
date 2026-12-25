@@ -2,7 +2,9 @@
 
 `@tracova/core`, `@tracova/react` and `@tracova/react-native` share one version. Versions follow [Semantic Versioning](https://semver.org). Below 1.0, a minor version may change the API; it is then listed under **Changed**.
 
-## 0.3.0 (not released)
+## 0.3.0 (2026-12-25)
+
+Also the first release with everything under 0.2.0.
 
 - `analytics: true` counts visits, clicks and actions for Tracova's Traffic page. Off by default: it keeps a random visitor id in the browser or app. `analytics: { waitForConsent: true }` with `setAnalyticsConsent` waits for the visitor's consent
 - `track("signup")` counts an action, `getVisitorId()` gives the id for a deletion request
@@ -12,7 +14,7 @@
 
 A Tracova server from before Traffic ignores all of these.
 
-## 0.2.0 (not released)
+## 0.2.0 (not on npm; part of 0.3.0)
 
 - `captureUserReport`: sends what a user writes to your team's inbox, with the release, page, last error, trace and replay
 - `ReportProblem`: a "Report a problem" button and dialog (React)
