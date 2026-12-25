@@ -10,12 +10,13 @@ The official Tracova SDK for React in the browser. It reports errors and perform
 - **Errors** you did not catch, those while rendering, and those you report, with readable stack traces
 - **Session replay** around errors, with text and inputs masked before they leave the browser
 - **Performance:** page loads, navigations, requests and Core Web Vitals, in one trace with your backend
+- **Traffic:** visits, clicks and bots, if you switch it on
 - **"Report a problem":** what your users tell you, with the error and the replay it is about
 - **Metrics, logs and release health**
 
 React 17 or newer. TypeScript types are included.
 
-**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-see-an-error-with-its-source-line) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Context](#context) · [Session replay](#session-replay) · [Report a problem](#report-a-problem) · [Performance](#performance) · [Metrics](#metrics) · [Logs](#logs) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
+**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-see-an-error-with-its-source-line) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Context](#context) · [Session replay](#session-replay) · [Report a problem](#report-a-problem) · [Traffic](#traffic) · [Performance](#performance) · [Metrics](#metrics) · [Logs](#logs) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
 
 ## Quick start
 
@@ -187,6 +188,48 @@ const id = captureUserReport({ message, email }); // also: kind, name, phone, ev
 
 It returns `""` when nothing is sent: no DSN, an empty message, or too many reports.
 
+## Traffic
+
+```ts
+init({ dsn, analytics: true });
+```
+
+Tracova then shows who visits, where they come from, what they click and who is there now. Page views are counted when the address changes, too. `setRoute` names them after your routes.
+
+**Consent.** This keeps a random id in `localStorage`, to tell new visitors from returning ones. Many countries want the visitor's consent for that. Asking is up to you:
+
+```ts
+init({ dsn, analytics: { waitForConsent: true } }); // nothing is stored, no visit is sent
+setAnalyticsConsent(true);                          // on every page load once they agreed
+setAnalyticsConsent(false);                         // they did not, or no longer: the id is deleted
+```
+
+**Clicks** on links, buttons and fields are counted by themselves, under the name the element has in your code, such as `button#pay`. Give a clearer one with `data-tracova-name="Pay"`; leave an area out with `data-tracova-block`. For what a click does not tell, call `track("signup")`. Use a few fixed names, never ids or personal data.
+
+**Deleting somebody's visits.** `getVisitorId()` returns the id to enter in Tracova under Traffic.
+
+### Bots
+
+A bot that runs your JavaScript is reported as one and is no visitor. Most crawlers, such as GPTBot, ClaudeBot and AhrefsBot, do not run it: only your server sees them.
+
+```ts
+// Next.js (proxy.ts or middleware.ts), Cloudflare, Vercel: anything with a standard Request
+import { reportBot } from "@tracova/react/server";
+
+reportBot(request, { dsn, waitUntil: (p) => ctx.waitUntil(p) }); // returns whether it is a bot
+```
+
+```ts
+// Express, before your routes
+import { botMiddleware } from "@tracova/react/server";
+
+app.use(botMiddleware({ dsn }));
+```
+
+It looks at the `User-Agent` and sends the bot's request: that name, the page, the method and, if known, the answer's status (`status` for `reportBot`). A person's request never leaves your server. Left out are requests for files such as scripts and images, and programs that are mostly your own: health checks of Kubernetes and AWS, and HTTP clients of Go and Node. At most 10 reports are on their way at a time; in a flood the rest is dropped.
+
+A name is a claim: anybody can call themselves Googlebot. Do not give access because of it.
+
 ## Performance
 
 Page loads and navigations are timed with their requests, scripts and Core Web Vitals (LCP, INP, CLS, FCP, TTFB). A request to your backend continues there: with [`tracova-go`](https://github.com/tracova/tracova-go), or anything that reads the `traceparent` header, one trace shows both sides.
@@ -233,6 +276,7 @@ Lines go to the log explorer, linked to the page's trace. They are not printed, 
 | `tracesSampleRate` | the project's | Share of page loads recorded, 0 to 1 |
 | `tracePropagationTargets` | own origin | More servers that get the trace header |
 | `profilesSampleRate` | `0` | Share of the recorded page loads to profile |
+| `analytics` | `false` | Count visits and clicks; `{ waitForConsent: true }` waits for `setAnalyticsConsent(true)` |
 | `replay` | `false` | Record sessions as the project's settings say |
 | `snapshot` | | Returns the state to show beside an error |
 | `service` | | Name in the log explorer, and of metrics and profiles |
@@ -245,6 +289,7 @@ Lines go to the log explorer, linked to the page's trace. They are not printed, 
 ## Good to know
 
 - **Privacy.** Values under keys such as `password`, `token` and `authorization` are replaced before sending, also in addresses. Request and response bodies are never read. Of a click or a changed field, the element's tag and its `id`, `data-testid`, `name` or classes are recorded, never its text or value; inside `data-tracova-block`, only the blocked element. Console messages and page addresses are recorded; page loads carry the user you set and the addresses of requests without their query. Turn `breadcrumbs` off, or edit them in `beforeSend`, if yours hold personal data.
+- **Privacy of `analytics`.** A page view has the page's path without ids, the site the visitor came from without its query, the `utm_` parameters, language, time zone, screen size, the time in use, and the names of what was clicked. The rest of the address, texts, values and the user you set are not part of it. The visitor's id is a random one, renewed after 13 months; Tracova stores only a hash of it.
 - **Crash-free rate.** An uncaught error or rejection counts the visit as crashed; one that a boundary or you handled counts it as errored.
 - **Limits.** At most 30 events in 10 seconds and 100 waiting; the rest is dropped and counted; an error or a user's report takes the place of a waiting trace, log, metric or replay. What is waiting when the page closes is handed to the browser to send.
 - **Content Security Policy:** add Tracova's address to `connect-src`. If the project restricts origins, add the site's.
@@ -262,6 +307,7 @@ Start with `init({ …, debug: true })` and the browser's console.
 | The error only says "Script error." | A script of another origin: add `crossorigin="anonymous"` to its tag, and CORS headers to its answer |
 | Requests to the API fail since tracing | The API does not allow the header `traceparent`: allow it, or remove the address from `tracePropagationTargets` |
 | No replays | `replay: true` is missing, the project's replay settings are off, or no error happened |
+| No visits in Traffic | `analytics` is not set, `setAnalyticsConsent(true)` was not called after `init`, or an ad blocker. In a browser driven by a program you are listed as a bot |
 | A report is sent but not in Tracova | The Tracova server is older than user reports |
 | Fewer page loads than visits | The project records 10% unless changed; try `tracesSampleRate: 1` in development |
 
@@ -271,7 +317,7 @@ Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) w
 
 | `@tracova/react` | React | Browsers |
 |---|---|---|
-| 0.1, 0.2 | 17 and newer | Those that support ES2019 |
+| 0.1 to 0.3 | 17 and newer | Those that support ES2019 |
 
 - The version you use: `npm ls @tracova/react`. It is also part of every event.
 - Update: `npm install @tracova/react@latest`.

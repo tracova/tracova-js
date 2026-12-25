@@ -3,10 +3,11 @@ import { AppState, Dimensions, Platform } from "react-native";
 
 type Undo = () => void;
 
-/** AsyncStorage, or anything with its two methods. */
+/** AsyncStorage, or anything with its methods. */
 export interface Storage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
+  removeItem?(key: string): Promise<void>;
 }
 
 const KEY = "tracova.queue";

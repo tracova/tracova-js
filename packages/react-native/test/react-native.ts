@@ -2,6 +2,7 @@
 type Listener = (state: string) => void;
 export const listeners = new Set<Listener>();
 export const AppState = {
+  currentState: "active",
   addEventListener(_: "change", l: Listener) {
     listeners.add(l);
     return { remove: () => void listeners.delete(l) };

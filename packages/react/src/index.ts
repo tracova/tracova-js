@@ -3,8 +3,12 @@ import { contexts, fields, globalHandlers, lifecycle, navigation, navigationCrum
 import { clickCrumbs } from "./clicks";
 import { pages } from "./pages";
 import { replay } from "./replay";
+import { visits } from "./visits";
 
-export { addBreadcrumb, captureException, captureMessage, captureUserReport, flush, logger, metrics, setContext, setTag, setUser, startSpan } from "@tracova/core";
+export {
+  addBreadcrumb, captureException, captureMessage, captureUserReport, flush, getVisitorId, logger, metrics, setAnalyticsConsent, setContext, setTag, setUser,
+  startSpan, track,
+} from "@tracova/core";
 export type { Attachment, Attributes, Breadcrumb, CaptureContext, Level, MetricOptions, Span, SpanOptions, SpanStatus, TracovaEvent, User, UserReport } from "@tracova/core";
 export { setRoute } from "./pages";
 export { ErrorBoundary, type ErrorBoundaryProps, type FallbackProps } from "./boundary";
@@ -44,6 +48,11 @@ export function init(options: Options): void {
       const p = pages(client, options.profilesSampleRate); // before lifecycle: the page's data must be queued when that sends it
       undo.push(p.undo);
       moved.push(p.moved);
+    }
+    if (options.analytics) {
+      const v = visits(client, options.analytics); // before lifecycle, too
+      undo.push(v.undo);
+      moved.push(v.moved);
     }
     if (options.replay) undo.push(replay(client));
     if (breadcrumbs) undo.push(clickCrumbs(client));

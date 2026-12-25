@@ -2,8 +2,8 @@ import { concat, utf8 } from "./bytes";
 import type { Dsn } from "./dsn";
 import type { QueueStore } from "./types";
 
-export type Category = "error" | "session" | "trace" | "log" | "metric" | "profile" | "replay" | "user_report";
-type ItemType = "event" | "session" | "transaction" | "log" | "metric" | "profile" | "replay_event" | "user_report";
+export type Category = "error" | "session" | "trace" | "log" | "metric" | "profile" | "replay" | "user_report" | "visit" | "bot";
+type ItemType = "event" | "session" | "transaction" | "log" | "metric" | "profile" | "replay_event" | "user_report" | "page_view" | "bot_request";
 
 /** One more item of an envelope, e.g. an attachment. */
 export interface Part {
@@ -16,6 +16,8 @@ export interface Extra {
   id?: string;
   /** What it counts as when dropped; default 1. */
   n?: number;
+  /** Takes the place of what waits with the same value here. */
+  replaces?: string;
   /** More fields of the item's header. */
   header?: Record<string, unknown>;
   parts?: Part[];
@@ -80,7 +82,9 @@ export class Transport {
 
   add(category: Category, type: ItemType, payload: string, extra: Extra = {}): boolean {
     if (this.closed) return false;
-    const { n } = extra;
+    const { n, replaces } = extra;
+    // The first in the queue may be on its way.
+    if (replaces) this.queue = this.queue.filter((i, at) => at === 0 || i.replaces !== replaces);
     if (category === "replay" && this.queue.filter((i) => i.category === "replay").length >= MAX_REPLAY) {
       this.discard("queue_overflow", category, n);
       return false;
@@ -105,6 +109,16 @@ export class Transport {
   discard(reason: string, category: Category, n = 1): void {
     const k = `${reason}|${category}`;
     this.discarded.set(k, (this.discarded.get(k) ?? 0) + n);
+  }
+
+  /** Forgets what waits of a type, also from before a restart. */
+  drop(type: ItemType): void {
+    const gone = () => {
+      this.queue = this.queue.filter((i) => i.type !== type);
+      this.save();
+    };
+    gone();
+    if (this.o.store) void this.restored.then(gone);
   }
 
   /** Try now instead of waiting, e.g. when the device is online again. */

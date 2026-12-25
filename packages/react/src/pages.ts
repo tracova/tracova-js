@@ -18,8 +18,10 @@ let open: Transaction | undefined;
 /** Names the open page, e.g. "/orders/:orderId" from your router. Without it
  * the path is used, with numbers and other ids replaced by ":id". */
 export function setRoute(name: string): void {
-  if (!getClient()) return;
+  const client = getClient();
+  if (!client) return;
   named = { path: location.pathname, name };
+  client.visits?.name(name);
   if (open) open.root.name = name;
 }
 

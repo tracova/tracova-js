@@ -101,6 +101,11 @@ export interface Options {
   /** The application's state when an error happens, e.g. () => store.getState().
    * Shown beside the error; secrets are filtered. Leave personal data out. */
   snapshot?: () => Data | undefined;
+  /** Count visits, clicks and actions (default false). It keeps a random id
+   * in the browser or app, for which many countries want the visitor's
+   * consent: with waitForConsent nothing is stored and no visit is sent until
+   * setAnalyticsConsent(true). */
+  analytics?: boolean | { waitForConsent?: boolean };
   /** Extra key fragments whose values are never sent. */
   scrubKeys?: string[];
   /** Print the SDK's own problems to the console. */

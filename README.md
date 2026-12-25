@@ -53,6 +53,8 @@ Then follow a tutorial: [React, an error with its source line](packages/react#tu
 | Core Web Vitals | ✅ | |
 | Session replay | ✅ | |
 | CPU profiles | ✅ (Chromium) | |
+| Visits, clicks and actions | ✅ | ✅ screens and `track` |
+| Bots that visit | ✅ with a server helper | |
 | Users report a problem | ✅ with a dialog | ✅ `captureUserReport` |
 | Metrics, logs, release health | ✅ | ✅ |
 | Crashes in native code | | not yet |

@@ -1,6 +1,6 @@
 {
   "name": "@tracova/react",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Errors, performance, logs and release health for React",
   "license": "MIT",
   "keywords": ["tracova", "error-tracking", "monitoring", "observability", "performance", "react", "session-replay", "web-vitals"],
@@ -15,12 +15,17 @@
     ".": {
       "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
       "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+    },
+    "./server": {
+      "import": { "types": "./dist/server.d.ts", "default": "./dist/server.js" },
+      "require": { "types": "./dist/server.d.cts", "default": "./dist/server.cjs" }
     }
   },
+  "typesVersions": { "*": { "server": ["./dist/server.d.ts"] } },
   "files": ["dist"],
   "sideEffects": false,
   "publishConfig": { "access": "public" },
-  "scripts": { "build": "tsup src/index.ts --format esm,cjs --dts --clean --target es2019", "prepack": "pnpm build" },
+  "scripts": { "build": "tsup src/index.ts src/server.ts --format esm,cjs --dts --clean --target es2019", "prepack": "pnpm build" },
   "dependencies": { "@rrweb/record": "^2.4.1", "@tracova/core": "workspace:^" },
   "peerDependencies": { "react": ">=17" }
 }

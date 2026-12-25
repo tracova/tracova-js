@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { instrument } from "../src";
+import { instrument, VERSION } from "../src";
 import { parseDsn } from "../src/dsn";
 import { createScrubber } from "../src/scrub";
 import { parseStack } from "../src/stack";
@@ -60,7 +60,7 @@ describe("client", () => {
       exception: [{ type: "TypeError", value: "base" }, { type: "Error", value: "pay", mechanism: { type: "generic", handled: true } }],
     }]);
     expect(srv.of("event")[0].exception[1].stacktrace.frames.at(-1).filename).toContain("core.test.ts");
-    expect(srv.urls[0]).toBe("https://tracova.test/api/v1/ingest/p1/envelope?key=k1&sdk=test%2F0.2.0");
+    expect(srv.urls[0]).toBe(`https://tracova.test/api/v1/ingest/p1/envelope?key=k1&sdk=test%2F${VERSION}`);
   });
 
   it("takes thrown values that are not errors, without their contents", async () => {

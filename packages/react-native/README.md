@@ -10,13 +10,14 @@ The official Tracova SDK for React Native and Expo. It reports JavaScript errors
 - **Errors** you did not catch, those while rendering, and those you report, with readable stack traces
 - **Offline:** what cannot be sent waits on the device and goes out later
 - **Performance:** screens with their requests, in one trace with your backend
+- **Traffic:** visits, screens and actions, if you switch it on
 - **Metrics, logs and release health**
 
 React Native 0.70 or newer. No native code, so it works in Expo Go. TypeScript types are included.
 
 > **Not covered yet:** crashes in native code (Swift, Objective-C, Kotlin, Java, C++).
 
-**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-an-error-from-your-phone) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Screens and requests](#screens-and-requests) · [State, files and metrics](#state-files-and-metrics) · [Reports from your users](#reports-from-your-users) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
+**Contents:** [Quick start](#quick-start) · [Tutorial](#tutorial-an-error-from-your-phone) · [Production checklist](#production-checklist) · [Stack traces](#readable-stack-traces) · [Screens and requests](#screens-and-requests) · [Traffic](#traffic) · [State, files and metrics](#state-files-and-metrics) · [Reports from your users](#reports-from-your-users) · [Options](#options) · [Good to know](#good-to-know) · [Troubleshooting](#troubleshooting) · [Versions](#versions)
 
 ## Quick start
 
@@ -124,6 +125,20 @@ const nav = useNavigationContainerRef();
 
 A screen's loading is then timed with its requests, and errors carry the screen's name. Name your servers, so that the trace continues there: `tracePropagationTargets: ["https://api.example.com/"]`. `startSpan`, `logger` and `tracesSampleRate` work as in [`@tracova/react`](https://github.com/tracova/tracova-js/tree/main/packages/react#performance). App start, slow frames and native work are not measured.
 
+## Traffic
+
+```ts
+init({ dsn, analytics: true, storage: AsyncStorage });
+setRoute("Checkout"); // on every screen: this is what is counted
+track("order_placed"); // an action that matters
+```
+
+Tracova then shows how many people use the app, which screens they open and who is there now. There is no page to listen to, so taps are not counted by themselves: use `track` with a few fixed names, never ids or personal data.
+
+It keeps a random id in `storage`, to tell new people from returning ones. Many countries want consent for that. With `analytics: { waitForConsent: true }` nothing is stored and no visit is sent until `setAnalyticsConsent(true)`, which you call on every start after `init`; `false` deletes the id. `getVisitorId()` returns it for somebody who asks you to delete their visits.
+
+Without `storage`, every start of the app counts as a new person.
+
 ## State, files and metrics
 
 `snapshot`, `attachments` and `metrics` work as in [`@tracova/react`](https://github.com/tracova/tracova-js/tree/main/packages/react#context). For a picture of the screen beside an error you handle, take it with a library such as `react-native-view-shot` and attach it:
@@ -148,7 +163,7 @@ Those of [`@tracova/react`](https://github.com/tracova/tracova-js/tree/main/pack
 
 | Option | Default | |
 |---|---|---|
-| `storage` | | Keeps unsent events across restarts; pass `AsyncStorage` |
+| `storage` | | Keeps unsent events, and the id for `analytics`, across restarts; pass `AsyncStorage` |
 | `app` | | `{ version, build }` of the app, shown with each event |
 | `breadcrumbs` | `true` | Console, network and app-state steps |
 | `sessions` | `true` | Count uses of the app for the crash-free rate |
@@ -169,6 +184,7 @@ Start with `init({ …, debug: true })` and the output of Metro.
 | Minified stack traces | `release` or `dist` differs from the upload, or `--name` is not exactly the one below [Readable stack traces](#readable-stack-traces) |
 | Unhandled rejections are missing | The app does not use Hermes |
 | Events are lost when the app closes | `storage` is not set |
+| No visits in Traffic | `analytics` is not set, `setRoute` is not called, or consent is waited for |
 | A crash is missing | It was in native code, which is not covered yet |
 
 Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) with the version, the platform and the output. **Remove the DSN first.**
@@ -177,7 +193,7 @@ Still stuck? [Open an issue](https://github.com/tracova/tracova-js/issues/new) w
 
 | `@tracova/react-native` | React Native | React | Expo Go |
 |---|---|---|---|
-| 0.1, 0.2 | 0.70 and newer | 17 and newer | Yes |
+| 0.1 to 0.3 | 0.70 and newer | 17 and newer | Yes |
 
 - The version you use: `npm ls @tracova/react-native`. It is also part of every event.
 - Update: `npx expo install @tracova/react-native@latest`.

@@ -38,11 +38,17 @@ const guarded = (client: Client, f: (e: Event) => void) => (e: Event) => {
   }
 };
 
+/** What was clicked itself, also inside a web component. */
+export const hit = (e: Event): Element | undefined => {
+  const at = e.composedPath()[0] ?? e.target;
+  return at instanceof Element ? at : undefined;
+};
+
 /** The control that was meant, not the icon in it; of a blocked part of the
  * page only the part itself. */
 function target(e: Event): Element | undefined {
-  const at = e.composedPath()[0] ?? e.target;
-  if (!(at instanceof Element)) return undefined;
+  const at = hit(e);
+  if (!at) return undefined;
   let blocked = at.closest(BLOCK);
   for (let outer = blocked; outer; outer = outer.parentElement?.closest(BLOCK) ?? null) blocked = outer;
   return blocked ?? at.closest(CONTROL) ?? at;
@@ -50,7 +56,7 @@ function target(e: Event): Element | undefined {
 
 /** Such as button#pay, input[name="city"], a.nav.active or, for one without
  * a name of its own, li.product > button. */
-function describe(el: Element): string {
+export function describe(el: Element): string {
   const own = name(el);
   const around = own === el.localName && el.parentElement?.closest("[id],[data-testid],[class]");
   return around && around !== document.body && around !== document.documentElement ? `${name(around)} > ${own}` : own;

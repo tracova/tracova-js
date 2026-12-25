@@ -9,9 +9,10 @@ import { createScrubber, type Scrubber } from "./scrub";
 import { exceptionsOf } from "./stack";
 import { Session } from "./session";
 import { Transport, type Part } from "./transport";
+import type { Visits } from "./visits";
 import type { Breadcrumb, CaptureContext, Data, Integration, Level, Options, Platform, TracovaEvent, User, UserReport } from "./types";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 
 const MAX_BREADCRUMBS = 100;
 const MAX_EVENT_CHARS = 400_000; // the server takes 512 KiB
@@ -30,6 +31,8 @@ export class Client {
   readonly tracing: Tracing;
   readonly metrics: MetricBuffer;
   user: User | undefined;
+  /** Set by the platform's package when analytics is on. */
+  visits: Visits | undefined;
   private readonly logs: LogBuffer;
   private integrations: Integration[] = [];
   private tags: Record<string, string> = {};

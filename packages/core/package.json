@@ -1,6 +1,6 @@
 {
   "name": "@tracova/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Shared by the Tracova SDKs: events, scope, transport",
   "license": "MIT",
   "keywords": ["tracova", "error-tracking", "monitoring", "observability", "performance"],

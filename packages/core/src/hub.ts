@@ -79,5 +79,17 @@ export const metrics = {
   distribution: (name: string, value: number, options?: MetricOptions): void => getClient()?.metrics.add("distribution", name, value, options),
 };
 
+/** Counts an action that matters on the open page or screen, such as
+ * track("signup"). Use a few fixed names, never ids or personal data. */
+export const track = (action: string): void => getClient()?.visits?.track(action);
+
+/** Says whether the visitor agreed to be counted. Call it on every start,
+ * after init. false also deletes the visitor's id. */
+export const setAnalyticsConsent = (agreed: boolean): void => getClient()?.visits?.consent(agreed);
+
+/** The visitor's random id, for somebody who asks to have their visits
+ * deleted; undefined when there is none. */
+export const getVisitorId = (): string | undefined => getClient()?.visits?.visitorId;
+
 /** Resolves true once everything is sent, false after timeout ms. */
 export const flush = (timeout?: number): Promise<boolean> => getClient()?.flush(timeout) ?? Promise.resolve(true);
